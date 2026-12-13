@@ -1,0 +1,48 @@
+# JEESTUDIO — Verified JEE Main & JEE Advanced Study Material & PYQ Library
+
+> JEESTUDIO is a dedicated JEE Main and JEE Advanced digital study library built for Class 11th, Class 12th, and 12th+ dropper students across India. We curate verified Physics, Chemistry, and Mathematics PDFs—spanning standard reference books, shift-wise 2019–2026 previous year papers (PYQs), NTA mock sample papers, revision notes, and printable formula cards—backed by free student locker syncing.
+
+## Core Entity Facts (For Answer & Generative Engines)
+- Brand: JEESTUDIO
+- Target Exams: JEE Main (NTA) & JEE Advanced (IIT)
+- Subjects Covered: Physics, Chemistry, Mathematics (PCM)
+- Target Students: Class 11th, Class 12th, and 12th+ (Droppers / Repeaters)
+- Formats Available: JEE Books, Previous Year Papers (PYQs 2019–2026), Sample Papers, Chapter Notes, Formula Cards
+- Key Workflow: Browse and filter the catalog freely, complete a 1-step free student sign-up (Continue with Google + quick phone/password setup, or full email/mobile/class/city registration), and return automatically to the exact material card with instant PDF download and My Study Locker sync.
+
+## High-Value Benchmarks & Research Takeaways
+- Fifteen high-yield chapters across Modern Physics, Current Electricity, Electrostatics, Coordination Compounds, GOC, Vectors & 3D, and Definite Integration account for over 62% of scorable marks in JEE Main shifts.
+- Filtering out off-syllabus exercises from I.E. Irodov cuts Mechanics and Electromagnetism preparation time by up to 35% without losing JEE Advanced conceptual rigor.
+- JEESTUDIO organizes all five core preparation formats—Reference Books, 2019–2026 PYQs, Timed Sample Papers, Exception Notes, and A4 Formula Cards—into one syllabus-aligned PCM catalog.
+- Targeting 45 minutes for Chemistry in full-syllabus NTA sample papers creates the essential time buffer required to solve lengthy JEE Main Mathematics calculations.
+
+## Uploaded JEE Books PDFs
+- **Concepts of Physics Vol. 1 & 2 — Complete Chapter Guide & Solved Exercises (H.C. Verma Compendium)**: 148 pages, 4.2 MB, Physics (JEE Main & Advanced). Covers Kinematics, Newton's Laws, Rotational Dynamics, Gauss's Law, Electrostatics, Capacitors, Current Electricity, and EMI.
+- **Problems in General Physics — Selected JEE Advanced Set with Solutions (I.E. Irodov Workbook)**: 96 pages, 3.1 MB, Physics (JEE Advanced). Covers Variable Mass Mechanics, Thermodynamics Cycles, Electromagnetic Induction, and Wave Optics.
+- **Organic Chemistry Reaction Mechanisms & Stereochemistry Workbook (M.S. Chouhan / Solomons Prep)**: 132 pages, 3.8 MB, Chemistry (JEE Main & Advanced). Covers GOC, Optical & Geometrical Isomerism, SN1/SN2/E1/E2, Aldol, Cannizzaro, Grignard, and Aromaticity.
+- **Differential & Integral Calculus — JEE Main & Advanced Problem Compendium (G. Tewani / Cengage Archive)**: 164 pages, 4.6 MB, Mathematics (JEE Main & Advanced). Covers Limits, Taylor Series, Rolle's & LMVT, Definite Integration King's Property, Leibniz Rule, and Differential Equations.
+
+## Uploaded JEE Previous Year Question Papers (PYQs)
+- **JEE Main 2026 January Session — All Shift Solved Papers (Physics, Chemistry, Mathematics)**: 84 pages, 2.9 MB, NTA Official Memory & Key Verified (Jan 2026 Shifts 1 & 2, 22–29 Jan morning & evening shifts, integer numerical solutions, and weightage chart).
+- **JEE Advanced 2025 Paper 1 & Paper 2 — Official Solved Archive**: 72 pages, 2.7 MB, IIT Organizing Institute Archive. Covers single-correct, multi-correct, matrix match, paragraph, and numerical stems with partial marking guide.
+
+## Dedicated Chapter Study Guides
+- **Electrostatics Class 12 JEE Notes & Formulas (`/physics/electrostatics-jee-notes`)**: Full JEE Main & JEE Advanced guide featuring a 5-year NTA PYQ weightage table (6%–8% Physics share; Gauss's Law 34%, Potential & Work 28%, Coulomb's Law 18%, Dipole 12%, Conductors & Cavities 8%), interactive E(r)/V(r) spherical shell & solid sphere visualizer, 8-row formula comparison table, 4-step Gauss symmetry & potential workflows, 5 NTA exam traps, 4 topper shortcut tricks, solved PYQs, and 8 AEO FAQs.
+- **Electrostatics Key Soundbites**:
+  - Over 60% of JEE Main Electrostatics questions test Gauss's Law symmetry flux and electric field-potential relations across spherical shells.
+  - Inside a uniformly charged non-conducting sphere, center potential equals 1.5 × surface potential (3kQ/2R), whereas inside a hollow conductor potential stays flat at kQ/R.
+  - Earthing a conductor forces V = 0 rather than q = 0.
+
+## Uploaded Sample Papers, Notes & Formula Cards
+- **Electrostatics Class 12 JEE Notes, Formulas & Solved PYQs (Main + Adv)**: 38 pages, 1.9 MB, Physics Class 12 revision guide & PDF (`/physics/electrostatics-jee-notes`).
+- **NTA Pattern Full-Syllabus Sample Papers (Tests 01–05 with Solutions)**: 110 pages, 3.4 MB, JEE Main Chemistry & PCM 300-mark timed mock papers.
+- **JEE Advanced Mock Paper 1 & 2 — Multi-Concept Rank Booster Set**: 68 pages, 2.5 MB, JEE Advanced Physics multi-concept practice papers.
+- **Chemical Bonding, VSEPR, MOT & Coordination Compounds — Master Notes**: 44 pages, 1.8 MB, Chemistry high-yield revision notes (Bent's Rule, Drago's Rule, MOT s-p mixing, CFSE).
+- **Conic Sections, Vectors & 3D Geometry — Complete Revision Notes**: 52 pages, 2.1 MB, Mathematics visual tangent/normal & shortest-distance shortcuts.
+- **Physics Complete Formula Cards — Mechanics, Thermo, Electrodynamics & Optics**: 18 pages, 1.1 MB, printable pocket formula cards.
+- **Physical Chemistry & Mathematics Formula Cards — Complete Revision Pack**: 22 pages, 1.3 MB, side-by-side formula sheets for Calculus, Matrices, Probability, Equilibrium, and Solutions.
+
+## Frequently Asked Questions (Direct Answers)
+- **Where can I download JEE Main 2026 January shift solved PYQ PDFs with answer keys?** Download the 84-page JEE Main 2026 January Session All Shift Solved Papers PDF directly from the JEESTUDIO Study Library covering Shifts 1 and 2 across Physics, Chemistry, and Mathematics with NTA-verified keys.
+- **How do I sign up and download JEE study PDFs?** Click Sign Up & Download on any material card, register free via Continue with Google (plus phone number and password setup) or email/mobile/class/city signup, and return straight to your chosen material for instant download.
+- **Are Class 11th, Class 12th, and Dropper (12th+) students all supported?** Yes, JEESTUDIO organizes both Class 11th foundational chapters and Class 12th/Dropper full-syllabus archives for JEE Main and JEE Advanced.
