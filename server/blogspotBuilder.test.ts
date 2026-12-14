@@ -12,7 +12,7 @@ test('extractBuiltAssetEntries parses Vite stylesheet, modulepreload, and module
     <head>
       <link rel="stylesheet" crossorigin href="/assets/index-abc123.css">
       <link rel="modulepreload" crossorigin href="/assets/vendor-react-111.js">
-      <link rel="modulepreload" crossorigin href="/assets/vendor-firebase-222.js">
+      <link rel="modulepreload" crossorigin href="/assets/vendor-supabase-222.js">
     </head>
     <body>
       <script type="module" crossorigin src="/assets/index-xyz789.js"></script>
@@ -20,17 +20,26 @@ test('extractBuiltAssetEntries parses Vite stylesheet, modulepreload, and module
   `;
   const parsed = extractBuiltAssetEntries(html);
   assert.deepEqual(parsed.styles, ['/assets/index-abc123.css']);
-  assert.deepEqual(parsed.preloads, ['/assets/vendor-react-111.js', '/assets/vendor-firebase-222.js']);
+  assert.deepEqual(parsed.preloads, ['/assets/vendor-react-111.js', '/assets/vendor-supabase-222.js']);
   assert.deepEqual(parsed.scripts, ['/assets/index-xyz789.js']);
 });
 
 test('buildBlogspotEmbedJs sets Blogspot host mode, parallel catalog prefetch, modulepreload, and assets', () => {
-  const js = buildBlogspotEmbedJs('https://jeestudio.onrender.com/', {
-    styles: ['/assets/app.css'],
-    preloads: ['/assets/vendor-react.js'],
-    scripts: ['/assets/app.js'],
-  });
+  const js = buildBlogspotEmbedJs(
+    'https://jeestudio.onrender.com/',
+    {
+      styles: ['/assets/app.css'],
+      preloads: ['/assets/vendor-react.js'],
+      scripts: ['/assets/app.js'],
+    },
+    {
+      supabaseUrl: 'https://demo.supabase.co',
+      supabaseAnonKey: 'anon-key-123',
+      supabaseConfigured: true,
+    },
+  );
   assert.ok(js.includes('window.__JEESTUDIO_API_BASE__ = "https://jeestudio.onrender.com"'));
+  assert.ok(js.includes('window.__JEESTUDIO_PUBLIC_CONFIG__ = {"supabaseUrl":"https://demo.supabase.co","supabaseAnonKey":"anon-key-123","supabaseConfigured":true}'));
   assert.ok(js.includes("window.__JEESTUDIO_HOST_MODE__ = 'blogspot'"));
   assert.ok(js.includes('window.__JEESTUDIO_PREFETCH_MATERIALS__'));
   assert.ok(js.includes('https://jeestudio.onrender.com/api/materials'));

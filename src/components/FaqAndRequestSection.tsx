@@ -163,7 +163,7 @@ export function FaqAndRequestSection() {
                   </h3>
                   <p className="mt-1.5 text-sm text-[#57534E] dark:text-[#B8ACA3]">
                     {submittedState.persistedToCloud
-                      ? 'Your request has been saved to Cloud Firestore under your student account and logged in GA4.'
+                      ? 'Your request has been saved to Supabase under your student account and logged in GA4.'
                       : 'Your request has been logged locally and tracked in GA4.'}
                   </p>
                   <button
@@ -308,7 +308,7 @@ export function FaqAndRequestSection() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
                 <p className="text-xs text-[#57534E] dark:text-[#B8ACA3]">
                   {user
-                    ? `Signed in as ${user.email} — request syncs to Firestore`
+                    ? `Signed in as ${user.email} — request syncs to Supabase`
                     : 'Logs request_material event to GA4'}
                 </p>
 

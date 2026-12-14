@@ -61,7 +61,7 @@ export function mapAdminAuthError(error: unknown, attemptedEmail: string): strin
     raw.includes('auth/operation-not-allowed') ||
     raw.includes('PASSWORD_LOGIN_DISABLED')
   ) {
-    return 'Email/Password sign-in is not enabled in Firebase Console yet.';
+    return 'Email/Password sign-in is not enabled in authentication settings yet.';
   }
   if (
     raw.includes('auth/invalid-credential') ||

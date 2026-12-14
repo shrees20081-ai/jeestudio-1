@@ -59,6 +59,7 @@ import {
 import {
   SqliteStudentStore,
   stripStudentSecrets,
+  type StoredAuthProvider,
   type StoredStudentClass,
 } from './server/sqliteStore.ts';
 import {
@@ -74,6 +75,7 @@ import {
   extractBuiltAssetEntries,
   sanitizeEmbedOrigin,
 } from './server/blogspotBuilder.ts';
+import { SupabaseBackendStore } from './server/supabaseStore.ts';
 import {
   activateGroqKey,
   addManagedGroqKeys,
@@ -115,20 +117,8 @@ const SQLITE_DB_FILE = path.resolve(DATA_DIR, 'jeestudio.sqlite3');
 const BULK_JOBS_FILE = path.resolve(DATA_DIR, 'bulk-jobs.json');
 const GROQ_KEYS_FILE = path.resolve(DATA_DIR, 'groq-keys.json');
 const GROQ_MASTER_KEY_FILE = path.resolve(DATA_DIR, '.groq-master-key');
-const FIREBASE_APPLET_CONFIG_FILE = path.resolve(__dirname, 'firebase-applet-config.json');
-const FIREBASE_PROJECT_ID = (() => {
-  try {
-    const raw = fs.readFileSync(FIREBASE_APPLET_CONFIG_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as { projectId?: unknown };
-    if (typeof parsed?.projectId === 'string' && parsed.projectId.trim()) {
-      return parsed.projectId.trim();
-    }
-  } catch {
-    // Fallback to default configured project ID
-  }
-  return 'symbolic-exchange-4bvhw';
-})();
 const COMPDF_DEL_WATERMARK_URL = 'https://api-server.compdf.com/server/v2/process/pdf/delWatermark';
+const supabaseStore = new SupabaseBackendStore(process.env);
 
 const SESSION_SIGNING_SECRET =
   process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -578,75 +568,7 @@ async function runMaterialAutofill(params: {
   throw new Error(groqErrorMsg);
 }
 
-interface CertCache {
-  certs: Record<string, string>;
-  expiresAtMs: number;
-}
-
-let firebaseCertCache: CertCache = { certs: {}, expiresAtMs: 0 };
-
-async function getFirebasePublicCerts(): Promise<Record<string, string>> {
-  if (Date.now() < firebaseCertCache.expiresAtMs && Object.keys(firebaseCertCache.certs).length > 0) {
-    return firebaseCertCache.certs;
-  }
-  const resp = await fetch(
-    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
-  );
-  if (!resp.ok) {
-    throw new Error('Could not load Firebase public keys');
-  }
-  const cacheControl = resp.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
-  const certs = (await resp.json()) as Record<string, string>;
-  firebaseCertCache = {
-    certs,
-    expiresAtMs: Date.now() + Math.max(60, maxAgeSec) * 1000,
-  };
-  return certs;
-}
-
-async function verifyFirebaseIdToken(
-  token: string,
-): Promise<{ uid: string; email?: string } | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const [headerB64, payloadB64, sigB64] = parts;
-    const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as {
-      alg?: string;
-      kid?: string;
-    };
-    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
-      aud?: string;
-      iss?: string;
-      sub?: string;
-      exp?: number;
-      email?: string;
-    };
-
-    if (header.alg !== 'RS256' || !header.kid) return null;
-    if (payload.aud !== FIREBASE_PROJECT_ID) return null;
-    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
-    if (!payload.sub || typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) {
-      return null;
-    }
-
-    const certs = await getFirebasePublicCerts();
-    const certPem = certs[header.kid];
-    if (!certPem) return null;
-
-    const verifier = crypto.createVerify('RSA-SHA256');
-    verifier.update(`${headerB64}.${payloadB64}`);
-    verifier.end();
-    const sigBuf = Buffer.from(sigB64, 'base64url');
-    if (!verifier.verify(certPem, sigBuf)) return null;
-
-    return { uid: payload.sub, email: payload.email };
-  } catch {
-    return null;
-  }
-}
+// Admin & Student Bearer authentication middlewares follow below.
 
 interface AuthedRequest extends Request {
   adminUsername?: string;
@@ -746,6 +668,7 @@ function publishBulkItemToCatalog(params: {
 
   const existing = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
   writeJsonFile(MATERIALS_FILE, [record, ...existing]);
+  void supabaseStore.upsertMaterial(record, shouldAttachLocalPdf ? pdfBuffer : undefined);
   return record;
 }
 
@@ -1061,6 +984,7 @@ async function startServer(): Promise<void> {
   app.get('/api/health', (req, res) => {
     const serverOrigin = resolvePublicServerOrigin(req);
     const assets = readBuiltAssetsCached();
+    const supabasePub = supabaseStore.getPublicConfig();
     res.json({
       ok: true,
       mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
@@ -1068,13 +992,20 @@ async function startServer(): Promise<void> {
       builtAssetsReady: assets.scripts.length > 0,
       scriptCount: assets.scripts.length,
       styleCount: assets.styles.length,
+      authProvider: 'supabase',
+      supabaseConfigured: supabasePub.supabaseConfigured,
     });
+  });
+
+  app.get('/api/public-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.json(supabaseStore.getPublicConfig());
   });
 
   app.get('/blogspot-embed.js', (req, res) => {
     const serverOrigin = resolvePublicServerOrigin(req);
     const assets = readBuiltAssetsCached();
-    const js = buildBlogspotEmbedJs(serverOrigin, assets);
+    const js = buildBlogspotEmbedJs(serverOrigin, assets, supabaseStore.getPublicConfig());
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1234,32 +1165,60 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  // Public Materials Catalog API
-  app.get('/api/materials', (_req, res) => {
-    const items = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
-    const deletedIds = readJsonFile<string[]>(DELETED_MATERIALS_FILE, []);
+  // Public Materials Catalog API (Supabase Postgres + local file cache)
+  app.get('/api/materials', async (_req, res) => {
+    const localItems = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
+    const localDeletedIds = readJsonFile<string[]>(DELETED_MATERIALS_FILE, []);
+    const supabaseCatalog = await supabaseStore.listMaterials();
+
+    if (!supabaseCatalog) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+      res.json({ materials: localItems, deletedIds: localDeletedIds });
+      return;
+    }
+
+    const deletedSet = new Set([...localDeletedIds, ...supabaseCatalog.deletedIds]);
+    const seen = new Set<string>();
+    const combined: ServerMaterialRecord[] = [];
+    for (const item of [...supabaseCatalog.materials, ...localItems]) {
+      if (deletedSet.has(item.materialId) || seen.has(item.materialId)) continue;
+      seen.add(item.materialId);
+      combined.push(item);
+    }
+
     res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
-    res.json({ materials: items, deletedIds });
+    res.json({ materials: combined, deletedIds: Array.from(deletedSet) });
   });
 
-  app.get('/api/materials/:id/pdf', (req, res) => {
+  app.get('/api/materials/:id/pdf', async (req, res) => {
     const materialId = String(req.params.id || '');
     const pdfPath = resolvePdfPath(materialId);
-    if (!pdfPath || !fs.existsSync(pdfPath)) {
+    if (pdfPath && fs.existsSync(pdfPath)) {
+      const materials = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
+      const meta = materials.find((m) => m.materialId === materialId);
+      const safeFilename = (meta?.filename || `${materialId}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '-');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+      res.sendFile(pdfPath);
+      return;
+    }
+
+    const remotePdf = isValidMaterialId(materialId)
+      ? await supabaseStore.getMaterialPdf(materialId)
+      : null;
+    if (!remotePdf) {
       res.status(404).json({ error: 'PDF file not found.' });
       return;
     }
 
-    const materials = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
-    const meta = materials.find((m) => m.materialId === materialId);
-    const safeFilename = (meta?.filename || `${materialId}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '-');
+    const safeFilename = remotePdf.filename.replace(/[^a-zA-Z0-9._-]/g, '-') || `${materialId}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
-    res.sendFile(pdfPath);
+    res.send(remotePdf.buffer);
   });
 
   // Protected Admin Material CRUD
-  app.post('/api/admin/materials', requireAdminAuth, (req, res) => {
+  app.post('/api/admin/materials', requireAdminAuth, async (req, res) => {
     const body = req.body as Record<string, unknown>;
     const title = String(body.title || '').trim().slice(0, 160);
     if (title.length < 2) {
@@ -1313,6 +1272,7 @@ async function startServer(): Promise<void> {
 
     let pdfSizeBytes = 0;
     let hasAttachedPdf = false;
+    let attachedPdfBuffer: Buffer | undefined;
     let filename = `${slugifyMaterialId(title)}.pdf`;
 
     if (typeof body.pdfBase64 === 'string' && body.pdfBase64.length > 0) {
@@ -1329,6 +1289,7 @@ async function startServer(): Promise<void> {
       }
       ensureDataDirs();
       fs.writeFileSync(pdfPath, pdfBuffer);
+      attachedPdfBuffer = pdfBuffer;
       pdfSizeBytes = pdfBuffer.length;
       hasAttachedPdf = true;
       if (typeof body.pdfFilename === 'string' && body.pdfFilename.trim()) {
@@ -1379,10 +1340,11 @@ async function startServer(): Promise<void> {
 
     const existing = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
     writeJsonFile(MATERIALS_FILE, [record, ...existing]);
+    await supabaseStore.upsertMaterial(record, attachedPdfBuffer);
     res.status(201).json({ material: record });
   });
 
-  app.delete('/api/admin/materials/:id', requireAdminAuth, (req, res) => {
+  app.delete('/api/admin/materials/:id', requireAdminAuth, async (req, res) => {
     const materialId = String(req.params.id || '');
     if (!isValidMaterialId(materialId)) {
       res.status(400).json({ error: 'Invalid material ID.' });
@@ -1403,6 +1365,7 @@ async function startServer(): Promise<void> {
       fs.unlinkSync(pdfPath);
     }
 
+    await supabaseStore.deleteMaterial(materialId);
     res.json({ ok: true, deletedId: materialId });
   });
 
@@ -1742,13 +1705,22 @@ async function startServer(): Promise<void> {
     };
     existing[index] = updatedRecord;
     writeJsonFile(MATERIALS_FILE, existing);
+    void supabaseStore.upsertMaterial(updatedRecord, pdfBuffer);
 
     res.json({ material: updatedRecord });
   });
 
   async function resolveAuthenticatedStudent(
     req: Request,
-  ): Promise<{ uid: string; email?: string; kind: 'sqlite' | 'firebase' } | null> {
+  ): Promise<{
+    uid: string;
+    email?: string;
+    displayName?: string;
+    photoURL?: string;
+    provider?: StoredAuthProvider;
+    hasPassword?: boolean;
+    kind: 'sqlite' | 'supabase';
+  } | null> {
     const authHeader = req.headers.authorization || '';
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     const token = tokenMatch?.[1]?.trim();
@@ -1759,9 +1731,17 @@ async function startServer(): Promise<void> {
       return { uid: sqlitePayload.sub, email: sqlitePayload.email, kind: 'sqlite' };
     }
 
-    const firebaseVerified = await verifyFirebaseIdToken(token);
-    if (firebaseVerified) {
-      return { uid: firebaseVerified.uid, email: firebaseVerified.email, kind: 'firebase' };
+    const supabaseVerified = await supabaseStore.verifyAccessToken(token);
+    if (supabaseVerified) {
+      return {
+        uid: supabaseVerified.uid,
+        email: supabaseVerified.email,
+        displayName: supabaseVerified.displayName,
+        photoURL: supabaseVerified.photoURL,
+        provider: supabaseVerified.provider,
+        hasPassword: supabaseVerified.hasPassword,
+        kind: 'supabase',
+      };
     }
 
     return null;
@@ -1890,20 +1870,34 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const student = studentDb.getStudentByUid(verified.uid);
+    const remoteProfile =
+      verified.kind === 'supabase' ? await supabaseStore.getStudentByUid(verified.uid) : null;
+    const localProfile = studentDb.getStudentByUid(verified.uid);
+    const student = remoteProfile || (localProfile ? stripStudentSecrets(localProfile) : null);
+
     if (!student) {
       res.status(404).json({ error: 'Student profile not found.' });
       return;
     }
 
+    const [remoteDownloads, remoteBookmarks] =
+      verified.kind === 'supabase' && supabaseStore.isDbConfigured()
+        ? await Promise.all([
+            supabaseStore.listDownloads(verified.uid),
+            supabaseStore.listBookmarks(verified.uid),
+          ])
+        : [[], []];
+
     res.json({
-      profile: stripStudentSecrets(student),
-      downloads: studentDb.listDownloads(student.uid),
-      bookmarks: studentDb.listBookmarks(student.uid),
+      profile: student,
+      downloads:
+        remoteDownloads.length > 0 ? remoteDownloads : studentDb.listDownloads(verified.uid),
+      bookmarks:
+        remoteBookmarks.length > 0 ? remoteBookmarks : studentDb.listBookmarks(verified.uid),
     });
   });
 
-  // Student directory sync (authenticated by Firebase ID token OR SQLite student session token)
+  // Student directory sync (authenticated by Supabase JWT access token OR SQLite student session token)
   app.post('/api/students/sync', async (req, res) => {
     const verified = await resolveAuthenticatedStudent(req);
     if (!verified) {
@@ -1913,18 +1907,21 @@ async function startServer(): Promise<void> {
 
     const body = (req.body || {}) as Record<string, unknown>;
     const existing = studentDb.getStudentByUid(verified.uid);
+    const remoteExisting =
+      verified.kind === 'supabase' ? await supabaseStore.getStudentByUid(verified.uid) : null;
+    const baseExisting = remoteExisting || existing;
 
     const rawClass = body.studentClass;
     const studentClass: StoredStudentClass | undefined =
       rawClass === '11th' || rawClass === '12th' || rawClass === '12th +'
         ? rawClass
-        : existing?.studentClass;
+        : baseExisting?.studentClass;
 
     const rawProvider = body.authProvider;
     const authProvider =
       rawProvider === 'google' || rawProvider === 'password' || rawProvider === 'google+password'
         ? rawProvider
-        : existing?.authProvider || 'google';
+        : verified.provider || baseExisting?.authProvider || 'password';
 
     const rawPassword = typeof body.password === 'string' ? body.password : '';
     let passwordSaltHex = existing?.passwordSaltHex;
@@ -1935,29 +1932,54 @@ async function startServer(): Promise<void> {
       passwordHashHex = hashed.hashHex;
     }
 
-    const saved = studentDb.upsertStudent({
+    const displayName = String(
+      body.displayName || verified.displayName || baseExisting?.displayName || 'JEE Aspirant',
+    ).slice(0, 120);
+    const email = String(verified.email || body.email || baseExisting?.email || '').slice(0, 254);
+    const mobileNumber =
+      typeof body.mobileNumber === 'string' && body.mobileNumber.trim()
+        ? body.mobileNumber.trim().slice(0, 20)
+        : baseExisting?.mobileNumber;
+    const city =
+      typeof body.city === 'string' && body.city.trim()
+        ? body.city.trim().slice(0, 80)
+        : baseExisting?.city;
+    const passwordConfigured = Boolean(
+      body.passwordConfigured ??
+        verified.hasPassword ??
+        baseExisting?.passwordConfigured ??
+        Boolean(passwordHashHex),
+    );
+    const profileCompleted = Boolean(body.profileCompleted ?? baseExisting?.profileCompleted);
+
+    const savedLocal = studentDb.upsertStudent({
       uid: verified.uid,
-      displayName: String(body.displayName || existing?.displayName || 'JEE Aspirant').slice(0, 120),
-      email: String(verified.email || body.email || existing?.email || '').slice(0, 254),
-      mobileNumber:
-        typeof body.mobileNumber === 'string' && body.mobileNumber.trim()
-          ? body.mobileNumber.trim().slice(0, 20)
-          : existing?.mobileNumber,
+      displayName,
+      email,
+      mobileNumber,
       studentClass,
-      city:
-        typeof body.city === 'string' && body.city.trim()
-          ? body.city.trim().slice(0, 80)
-          : existing?.city,
+      city,
       authProvider,
-      passwordConfigured: Boolean(
-        body.passwordConfigured ?? existing?.passwordConfigured ?? Boolean(passwordHashHex),
-      ),
+      passwordConfigured,
       passwordSaltHex,
       passwordHashHex,
-      profileCompleted: Boolean(body.profileCompleted ?? existing?.profileCompleted),
+      profileCompleted,
     });
 
-    res.json({ ok: true, profile: stripStudentSecrets(saved) });
+    const savedRemote = await supabaseStore.upsertStudent({
+      uid: verified.uid,
+      displayName,
+      email,
+      mobileNumber,
+      studentClass,
+      city,
+      authProvider,
+      passwordConfigured,
+      profileCompleted,
+      photoURL: verified.photoURL,
+    });
+
+    res.json({ ok: true, profile: savedRemote || stripStudentSecrets(savedLocal) });
   });
 
   app.post('/api/students/downloads', async (req, res) => {
@@ -1969,17 +1991,24 @@ async function startServer(): Promise<void> {
 
     const body = (req.body || {}) as Record<string, unknown>;
     if (!studentDb.getStudentByUid(verified.uid)) {
-      studentDb.upsertStudent({
+      const bootstrapStudent = {
         uid: verified.uid,
-        displayName: String(verified.email?.split('@')[0] || 'JEE Aspirant').slice(0, 120),
+        displayName: String(
+          verified.displayName || verified.email?.split('@')[0] || 'JEE Aspirant',
+        ).slice(0, 120),
         email: String(verified.email || '').slice(0, 254),
-        authProvider: verified.kind === 'firebase' ? 'google' : 'password',
-        passwordConfigured: verified.kind === 'sqlite',
+        authProvider: verified.provider || (verified.kind === 'supabase' ? 'google' : 'password'),
+        passwordConfigured: Boolean(verified.hasPassword || verified.kind === 'sqlite'),
         profileCompleted: true,
+      } as const;
+      studentDb.upsertStudent(bootstrapStudent);
+      await supabaseStore.upsertStudent({
+        ...bootstrapStudent,
+        photoURL: verified.photoURL,
       });
     }
 
-    const downloads = studentDb.recordDownload({
+    const dlRecord = {
       downloadId: String(body.downloadId || `dl-${Date.now()}`).slice(0, 128),
       userId: verified.uid,
       materialId: String(body.materialId || '').slice(0, 80),
@@ -1988,9 +2017,12 @@ async function startServer(): Promise<void> {
       subject: String(body.subject || 'Physics').slice(0, 30),
       examTrack: String(body.examTrack || 'Both').slice(0, 30),
       downloadedAtMs: Date.now(),
-    });
+    };
 
-    res.json({ ok: true, downloads });
+    const downloads = studentDb.recordDownload(dlRecord);
+    const remoteDownloads = await supabaseStore.recordDownload(dlRecord);
+
+    res.json({ ok: true, downloads: remoteDownloads || downloads });
   });
 
   app.delete('/api/students/downloads/:downloadId', async (req, res) => {
@@ -2002,6 +2034,7 @@ async function startServer(): Promise<void> {
     const downloadId = String(req.params.downloadId || '').slice(0, 128);
     if (downloadId) {
       studentDb.deleteDownload(verified.uid, downloadId);
+      await supabaseStore.deleteDownload(verified.uid, downloadId);
     }
     res.json({ ok: true });
   });
@@ -2021,17 +2054,24 @@ async function startServer(): Promise<void> {
     }
 
     if (!studentDb.getStudentByUid(verified.uid)) {
-      studentDb.upsertStudent({
+      const bootstrapStudent = {
         uid: verified.uid,
-        displayName: String(verified.email?.split('@')[0] || 'JEE Aspirant').slice(0, 120),
+        displayName: String(
+          verified.displayName || verified.email?.split('@')[0] || 'JEE Aspirant',
+        ).slice(0, 120),
         email: String(verified.email || '').slice(0, 254),
-        authProvider: verified.kind === 'firebase' ? 'google' : 'password',
-        passwordConfigured: verified.kind === 'sqlite',
+        authProvider: verified.provider || (verified.kind === 'supabase' ? 'google' : 'password'),
+        passwordConfigured: Boolean(verified.hasPassword || verified.kind === 'sqlite'),
         profileCompleted: true,
+      } as const;
+      studentDb.upsertStudent(bootstrapStudent);
+      await supabaseStore.upsertStudent({
+        ...bootstrapStudent,
+        photoURL: verified.photoURL,
       });
     }
 
-    const result = studentDb.toggleBookmark({
+    const bmRecord = {
       bookmarkId: String(body.bookmarkId || `bm-${materialId}`).slice(0, 128),
       userId: verified.uid,
       materialId,
@@ -2040,9 +2080,12 @@ async function startServer(): Promise<void> {
       subject: String(body.subject || 'Physics').slice(0, 30),
       examTrack: String(body.examTrack || 'Both').slice(0, 30),
       savedAtMs: Date.now(),
-    });
+    };
 
-    res.json({ ok: true, ...result });
+    const result = studentDb.toggleBookmark(bmRecord);
+    const remoteResult = await supabaseStore.toggleBookmark(bmRecord);
+
+    res.json({ ok: true, ...(remoteResult || result) });
   });
 
   app.post('/api/students/requests', async (req, res) => {
@@ -2061,7 +2104,7 @@ async function startServer(): Promise<void> {
     }
 
     const requestId = `req-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    studentDb.insertMaterialRequest({
+    const reqRecord = {
       requestId,
       userId: verified?.uid,
       studentName,
@@ -2071,13 +2114,28 @@ async function startServer(): Promise<void> {
       examTrack,
       notes,
       createdAtMs: Date.now(),
-    });
-    res.status(201).json({ ok: true, requestId });
+    };
+    studentDb.insertMaterialRequest(reqRecord);
+    const persistedSupabase = await supabaseStore.insertMaterialRequest(reqRecord);
+    res.status(201).json({ ok: true, requestId, persistedToCloud: persistedSupabase });
   });
 
-  app.get('/api/admin/users', requireAdminAuth, (_req, res) => {
-    const users = studentDb.listAllStudentsWithDownloads();
-    res.json({ users });
+  app.get('/api/admin/users', requireAdminAuth, async (_req, res) => {
+    const remoteUsers = await supabaseStore.listAllStudentsWithDownloads();
+    const localUsers = studentDb.listAllStudentsWithDownloads();
+    if (!remoteUsers) {
+      res.json({ users: localUsers });
+      return;
+    }
+
+    const mergedByEmail = new Map<string, (typeof localUsers)[number]>();
+    for (const user of [...remoteUsers, ...localUsers]) {
+      const key = user.email.toLowerCase() || user.uid;
+      if (!mergedByEmail.has(key)) {
+        mergedByEmail.set(key, user);
+      }
+    }
+    res.json({ users: Array.from(mergedByEmail.values()) });
   });
 
   // Protected Admin AI PDF Watermark Remover Agent (Gemini + ComPDF)

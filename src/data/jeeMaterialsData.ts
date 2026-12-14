@@ -702,7 +702,7 @@ export const JEE_FAQS: FaqItem[] = [
     answer:
       'Scroll to the Request Missing Material section on JEESTUDIO and submit your name, email, subject (Physics, Chemistry, or Mathematics), exam track, book or shift paper name, and chapter details. Our academic editorial desk prioritizes verified student requests in weekly catalog updates.',
     supportingDetail:
-      'When signed in, submitted requests sync directly to Cloud Firestore and appear under your student profile activity.',
+      'When signed in, submitted requests sync directly to Supabase and appear under your student profile activity.',
     category: 'Account & PDFs',
     keywords: ['Request Missing PDF', 'Custom PYQ Shift', 'Chapter Notes'],
   },
@@ -770,7 +770,7 @@ export const GEO_INFORMATION_GAIN = [
   {
     title: '3-Pass Recall + Locker Loop',
     detail:
-      'Pairing 5-minute interactive flashcards directly with printable Formula Cards and shift-wise PYQs cuts morning revision time while persisting download history and bookmarks in Cloud Firestore.',
+      'Pairing 5-minute interactive flashcards directly with printable Formula Cards and shift-wise PYQs cuts morning revision time while persisting download history and bookmarks in Supabase.',
   },
 ];
 

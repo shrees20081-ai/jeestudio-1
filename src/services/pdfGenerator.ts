@@ -1,5 +1,3 @@
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
 import { StudyMaterial } from '../types';
 import { apiUrl } from '../utils/apiUrl';
 
@@ -11,23 +9,6 @@ export function isSafeHttpUrl(url: string | undefined): url is string {
   } catch {
     return false;
   }
-}
-
-function triggerBase64PdfDownload(base64Data: string, filename: string): void {
-  const byteChars = atob(base64Data);
-  const byteNumbers = new Array<number>(byteChars.length);
-  for (let i = 0; i < byteChars.length; i++) {
-    byteNumbers[i] = byteChars.charCodeAt(i);
-  }
-  const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
-  const blobUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = blobUrl;
-  link.download = filename || 'jeestudio-material.pdf';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
 }
 
 export async function deliverMaterialDownload(material: StudyMaterial): Promise<void> {
@@ -45,19 +26,6 @@ export async function deliverMaterialDownload(material: StudyMaterial): Promise<
         document.body.removeChild(link);
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
         return;
-      }
-    } catch {
-      // Fall through to legacy Firestore lookup / fallback
-    }
-
-    try {
-      const fileSnap = await getDoc(doc(db, 'material_files', material.id));
-      if (fileSnap.exists()) {
-        const data = fileSnap.data() as { base64Data?: string; filename?: string };
-        if (typeof data.base64Data === 'string' && data.base64Data.length > 0) {
-          triggerBase64PdfDownload(data.base64Data, data.filename || material.filename);
-          return;
-        }
       }
     } catch (err) {
       console.error('Could not fetch attached PDF, checking external link / fallback:', err);

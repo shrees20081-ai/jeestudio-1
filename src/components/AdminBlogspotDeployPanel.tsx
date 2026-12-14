@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { apiUrl, getConfiguredApiBaseUrl, isBlogspotRuntimeHost, normalizeApiBaseUrl } from '../utils/apiUrl';
+import { buildBloggerThemeXml } from '../utils/blogspotThemeXml';
 
 interface HealthPayload {
   ok?: boolean;
@@ -21,6 +22,7 @@ interface HealthPayload {
   builtAssetsReady?: boolean;
   scriptCount?: number;
   styleCount?: number;
+  supabaseConfigured?: boolean;
 }
 
 interface AdminBlogspotDeployPanelProps {
@@ -53,8 +55,9 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
   }, [backendOriginInput, runtimeDetectedOrigin]);
 
   const embedTag = `<script defer='defer' src='${normalizedTargetOrigin}/blogspot-embed.js'></script>`;
-  const themeDownloadHref = apiUrl(
-    `/blogspot-theme.xml?download=1&origin=${encodeURIComponent(normalizedTargetOrigin)}`,
+  const generatedThemeXml = useMemo(
+    () => buildBloggerThemeXml(normalizedTargetOrigin),
+    [normalizedTargetOrigin],
   );
 
   const runHealthCheck = useCallback(
@@ -123,20 +126,30 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
     setCopyingXml(true);
     setCheckError(null);
     try {
-      const targetUrl = apiUrl(
-        `/blogspot-theme.xml?origin=${encodeURIComponent(normalizedTargetOrigin)}`,
+      await copyText(
+        generatedThemeXml,
+        'xml',
+        'Copied valid Blogger Theme XML (starts with <?xml version="1.0"?>) to clipboard.',
       );
-      const resp = await fetch(targetUrl);
-      if (!resp.ok) {
-        throw new Error(`Failed to fetch Blogger XML (HTTP ${resp.status}).`);
-      }
-      const xml = await resp.text();
-      await copyText(xml, 'xml', 'Copied complete Blogger Theme XML to clipboard.');
     } catch (err) {
       setCheckError(err instanceof Error ? err.message : 'Unable to generate Blogger Theme XML.');
     } finally {
       setCopyingXml(false);
     }
+  };
+
+  const handleDownloadThemeXml = () => {
+    setCheckError(null);
+    const blob = new Blob([generatedThemeXml], { type: 'application/xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'jeestudios-blogspot-theme.xml';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+    onStatusNotice?.('Downloaded valid jeestudios-blogspot-theme.xml for Blogger Theme Restore / Edit HTML.');
   };
 
   return (
@@ -258,6 +271,18 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
                   *.blogspot.com Allowed
                 </span>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#57534E] dark:text-[#B8ACA3]">Auth &amp; Database</span>
+                <span
+                  className={`font-semibold ${
+                    health.supabaseConfigured
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {health.supabaseConfigured ? 'Supabase Auth + DB' : 'Local SQLite Fallback'}
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -275,14 +300,14 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
               </h3>
             </div>
 
-            <a
-              href={themeDownloadHref}
-              download="jeegstudio-blogspot-theme.xml"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] rounded-xl shadow-xs whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={handleDownloadThemeXml}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] rounded-xl shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Download Blogger XML
-            </a>
+            </button>
           </div>
 
           {/* Embed Script Tag */}
@@ -340,7 +365,7 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
               </div>
               <ol className="text-xs text-[#57534E] dark:text-[#B8ACA3] space-y-1.5 list-decimal pl-4 leading-relaxed">
                 <li>Push or sync the updated codebase to your Render Web Service repository and trigger a deploy (<span className="font-mono">npm run build</span> + <span className="font-mono">npm start</span>).</li>
-                <li>In Render Environment Variables, add <span className="font-mono">GROQ_API_KEY</span> or comma-separated <span className="font-mono">GROQ_API_KEYS</span>, plus <span className="font-mono">ADMIN_USERNAME</span> and <span className="font-mono">ADMIN_PASSWORD</span> so keys survive Render restarts.</li>
+                <li>In Render Environment Variables, add <span className="font-mono">SUPABASE_URL</span>, <span className="font-mono">SUPABASE_ANON_KEY</span>, <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span>, <span className="font-mono">GROQ_API_KEY</span> / <span className="font-mono">GROQ_API_KEYS</span>, plus <span className="font-mono">ADMIN_USERNAME</span> and <span className="font-mono">ADMIN_PASSWORD</span>.</li>
               </ol>
             </div>
 
@@ -359,10 +384,12 @@ export function AdminBlogspotDeployPanel({ onStatusNotice }: AdminBlogspotDeploy
           <div className="p-3.5 bg-[#FFF7ED] dark:bg-[#261F1B] border border-[#FED7AA] dark:border-[#4A3325] rounded-2xl flex items-start gap-2.5 text-xs text-[#57534E] dark:text-[#B8ACA3]">
             <ShieldCheck className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Notice for Google Sign-In on Blogspot: ensure your Blogspot domain (e.g.{' '}
-              <span className="font-mono">jeestudios.blogspot.com</span>) is listed under Firebase
-              Authentication → Settings → Authorized domains, while Admin Panel sign-in and Groq AI
-              autofill work immediately via CORS.
+              Notice for Google Sign-In on Blogspot: add{' '}
+              <span className="font-mono">https://jeestudios.blogspot.com/**</span> and{' '}
+              <span className="font-mono">https://jeestudio.onrender.com/**</span> under Supabase Dashboard →
+              Authentication → URL Configuration → Redirect URLs, and run{' '}
+              <span className="font-mono">supabase/schema.sql</span> once in Supabase SQL Editor. Admin Panel
+              sign-in and Groq AI autofill work immediately via CORS.
             </span>
           </div>
         </div>

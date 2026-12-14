@@ -1,14 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-} from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import { JEE_MATERIALS } from '../data/jeeMaterialsData';
-import { db } from '../firebase';
+import { ensureSupabaseClient } from '../supabase';
 import {
   ChapterTableRow,
   ExamTrack,
@@ -74,8 +67,9 @@ function mapMaterialRecord(docId: string, data: Record<string, unknown>): StudyM
   const highlights = Array.isArray(data.highlights)
     ? data.highlights.map((h) => String(h)).filter(Boolean)
     : [];
-  const chapterRows: ChapterTableRow[] = Array.isArray(data.chapterRows)
-    ? data.chapterRows
+  const rawRows = data.chapterRows ?? data.chapter_rows;
+  const chapterRows: ChapterTableRow[] = Array.isArray(rawRows)
+    ? rawRows
         .map((row) => {
           const r = row as Record<string, unknown>;
           return {
@@ -96,15 +90,19 @@ function mapMaterialRecord(docId: string, data: Record<string, unknown>): StudyM
         : ['Complete JEE Concept Coverage'];
 
   const title = String(data.title || 'JEESTUDIO Material');
-  const materialType = (data.materialType as MaterialType) || 'Notes';
+  const materialType =
+    ((data.materialType ?? data.material_type) as MaterialType) || 'Notes';
   const subject = (data.subject as SubjectType) || 'Physics';
-  const examTrack = (data.examTrack as ExamTrack) || 'Both';
+  const examTrack = ((data.examTrack ?? data.exam_track) as ExamTrack) || 'Both';
   const tag = String(data.tag || 'JEE');
-  const dateUploaded = String(data.dateUploaded || new Date().toISOString().slice(0, 10));
+  const dateUploaded = String(
+    data.dateUploaded ?? data.date_uploaded ?? new Date().toISOString().slice(0, 10),
+  );
   const summary = String(data.description || '');
+  const rawPageCount = data.pageCount ?? data.page_count;
 
   return {
-    id: String(data.materialId || docId),
+    id: String(data.materialId ?? data.material_id ?? docId),
     slug: String(data.slug || docId),
     title,
     authorOrSource: `JEESTUDIO Admin · ${tag}`,
@@ -114,23 +112,30 @@ function mapMaterialRecord(docId: string, data: Record<string, unknown>): StudyM
     tag,
     editionOrYear: dateUploaded,
     pageCount:
-      typeof data.pageCount === 'number'
-        ? data.pageCount
+      typeof rawPageCount === 'number'
+        ? rawPageCount
         : Math.max(12, chapterRows.length * 14 || 24),
-    fileSizeLabel: String(data.fileSizeLabel || 'PDF'),
+    fileSizeLabel: String(data.fileSizeLabel ?? data.file_size_label ?? 'PDF'),
     summary,
     topics: topicList.slice(0, 12),
     highlights,
     chapterRows,
-    seoTitle: typeof data.seoTitle === 'string' && data.seoTitle ? data.seoTitle : undefined,
+    seoTitle:
+      typeof (data.seoTitle ?? data.seo_title) === 'string' && (data.seoTitle ?? data.seo_title)
+        ? String(data.seoTitle ?? data.seo_title)
+        : undefined,
     seoDescription:
-      typeof data.seoDescription === 'string' && data.seoDescription
-        ? data.seoDescription
+      typeof (data.seoDescription ?? data.seo_description) === 'string' &&
+      (data.seoDescription ?? data.seo_description)
+        ? String(data.seoDescription ?? data.seo_description)
         : undefined,
     dateUploaded,
     externalUrl:
-      typeof data.externalUrl === 'string' && data.externalUrl ? data.externalUrl : undefined,
-    hasAttachedPdf: Boolean(data.hasAttachedPdf),
+      typeof (data.externalUrl ?? data.external_url) === 'string' &&
+      (data.externalUrl ?? data.external_url)
+        ? String(data.externalUrl ?? data.external_url)
+        : undefined,
+    hasAttachedPdf: Boolean(data.hasAttachedPdf ?? data.has_attached_pdf),
     sourceKind: 'admin',
     filename: String(data.filename || `${slugifyId(title)}.pdf`),
     previewPages: [
@@ -264,40 +269,56 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       setCatalogLoading(false);
     }
 
-    // Merge legacy Firestore materials in background without blocking initial paint
+    // Merge direct public Supabase materials in background if client Supabase is configured
     const deletedSet = new Set(serverDeletedIds);
     void (async () => {
       try {
-        const q = query(
-          collection(db, 'materials'),
-          orderBy('createdAt', 'desc'),
-          limit(100),
-        );
-        const snap = await getDocs(q);
-        const extraFromFirestore: StudyMaterial[] = [];
-        for (const d of snap.docs) {
-          const mapped = mapMaterialRecord(d.id, d.data() as Record<string, unknown>);
-          if (!deletedSet.has(mapped.id) && !seenIds.has(mapped.id)) {
-            seenIds.add(mapped.id);
-            extraFromFirestore.push(mapped);
+        const supabase = await ensureSupabaseClient();
+        if (!supabase) return;
+        const [matsRes, delRes] = await Promise.all([
+          supabase.from('materials').select('*').order('created_at_ms', { ascending: false }).limit(100),
+          supabase.from('deleted_materials').select('material_id'),
+        ]);
+        if (matsRes.error || !Array.isArray(matsRes.data)) return;
+
+        if (Array.isArray(delRes.data)) {
+          for (const d of delRes.data) {
+            deletedSet.add(String(d.material_id));
           }
         }
-        if (extraFromFirestore.length > 0) {
+
+        const extraFromSupabase: StudyMaterial[] = [];
+        for (const row of matsRes.data) {
+          const mapped = mapMaterialRecord(
+            String(row.material_id || ''),
+            row as Record<string, unknown>,
+          );
+          if (!deletedSet.has(mapped.id) && !seenIds.has(mapped.id)) {
+            seenIds.add(mapped.id);
+            extraFromSupabase.push(mapped);
+          }
+        }
+
+        if (extraFromSupabase.length > 0) {
+          const nextDeleted = Array.from(deletedSet);
+          setDeletedIds(nextDeleted);
           setAdminMaterials((prev) => {
             const nextIds = new Set(prev.map((p) => p.id));
-            const additions = extraFromFirestore.filter((item) => !nextIds.has(item.id));
+            const additions = extraFromSupabase.filter(
+              (item) => !nextIds.has(item.id) && !deletedSet.has(item.id),
+            );
             if (additions.length === 0) return prev;
             const nextList = [...prev, ...additions];
             writeCachedCatalog({
               materials: nextList,
-              deletedIds: serverDeletedIds,
+              deletedIds: nextDeleted,
               savedAtMs: Date.now(),
             });
             return nextList;
           });
         }
       } catch {
-        // Ignore Firestore fallback read issues cleanly
+        // Non-blocking background Supabase sync
       }
     })();
   }, []);

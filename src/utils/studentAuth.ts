@@ -21,10 +21,19 @@ export function formatStudentAuthError(error: unknown, fallback: string): string
 
   if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
     try {
-      const parsed = JSON.parse(trimmed) as { error?: unknown; operationType?: unknown };
-      if (typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
-        const inner = parsed.error.trim();
-        if (inner.toLowerCase().includes('missing or insufficient permissions')) {
+      const parsed = JSON.parse(trimmed) as { error?: unknown; message?: unknown };
+      const innerRaw =
+        typeof parsed.error === 'string'
+          ? parsed.error
+          : typeof parsed.message === 'string'
+            ? parsed.message
+            : '';
+      const inner = innerRaw.trim();
+      if (inner.length > 0) {
+        if (
+          inner.toLowerCase().includes('permission') ||
+          inner.toLowerCase().includes('row-level security')
+        ) {
           return 'Unable to sync your student profile permissions right now. Please sign out and sign in once more, or retry saving.';
         }
         return inner;
@@ -34,35 +43,51 @@ export function formatStudentAuthError(error: unknown, fallback: string): string
     }
   }
 
-  if (raw.includes('popup-closed-by-user')) {
+  const lower = raw.toLowerCase();
+  if (lower.includes('popup-closed-by-user') || lower.includes('user_cancelled')) {
     return 'Sign-in window was closed before completing.';
   }
-  if (raw.includes('auth/popup-blocked')) {
+  if (lower.includes('popup-blocked')) {
     return 'Pop-up was blocked by your browser. Please allow pop-ups and try again.';
   }
-  if (raw.includes('auth/network-request-failed')) {
-    return 'Network error contacting Google Sign-In. Please check your connection or use the manual sign-up form below.';
-  }
-  if (raw.includes('auth/operation-not-allowed') || raw.includes('PASSWORD_LOGIN_DISABLED')) {
-    return 'Direct email/password sign-in is not enabled on Firebase. Please click "Continue with Google" or use the manual student sign-up form below.';
-  }
-  if (raw.includes('auth/email-already-in-use')) {
-    return 'An account with this email already exists. Switch to Existing Student Log In or Continue with Google.';
+  if (lower.includes('network-request-failed') || lower.includes('failed to fetch')) {
+    return 'Network error contacting authentication service. Please check your connection and try again.';
   }
   if (
-    raw.includes('auth/invalid-credential') ||
-    raw.includes('auth/wrong-password') ||
-    raw.includes('auth/user-not-found')
+    lower.includes('email logins are disabled') ||
+    lower.includes('signup is disabled') ||
+    lower.includes('operation-not-allowed')
+  ) {
+    return 'Direct email/password sign-in is currently disabled. Please click "Continue with Google" above.';
+  }
+  if (
+    lower.includes('user already registered') ||
+    lower.includes('already been registered') ||
+    lower.includes('email-already-in-use')
+  ) {
+    return 'An account with this email already exists. Switch to Existing Student Log In or Continue with Google.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Please verify your email address from the confirmation link in your inbox before logging in.';
+  }
+  if (
+    lower.includes('invalid login credentials') ||
+    lower.includes('invalid_credentials') ||
+    lower.includes('wrong-password') ||
+    lower.includes('user-not-found')
   ) {
     return 'Invalid email or password. Please double-check and try again.';
   }
-  if (raw.includes('auth/weak-password')) {
+  if (lower.includes('password should be at least') || lower.includes('weak-password')) {
     return 'Please choose a stronger password with at least 6 characters.';
   }
-  if (raw.includes('auth/invalid-email')) {
+  if (lower.includes('unable to validate email address') || lower.includes('invalid-email')) {
     return 'Please enter a valid email address.';
   }
-  if (raw.toLowerCase().includes('missing or insufficient permissions')) {
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Too many sign-in attempts. Please wait a minute and try again.';
+  }
+  if (lower.includes('row-level security') || lower.includes('insufficient permissions')) {
     return 'Unable to save student profile permissions right now. Please retry or sign in again.';
   }
   return raw || fallback;
@@ -94,6 +119,7 @@ export function isValidCity(value: unknown): value is string {
 }
 
 export function isTimestampLike(value: unknown): boolean {
+  if (typeof value === 'string') return !Number.isNaN(Date.parse(value));
   if (!value || typeof value !== 'object') return false;
   const candidate = value as { toMillis?: unknown; seconds?: unknown };
   return typeof candidate.toMillis === 'function' || typeof candidate.seconds === 'number';

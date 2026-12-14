@@ -612,8 +612,8 @@ const PRIVACY_SECTIONS = [
     number: '03',
     title: 'Authentication & Security Practices',
     paragraphs: [
-      'Google Sign-In is handled over encrypted OAuth 2.0 tokens via Firebase Authentication. For email-based accounts, passwords are hashed using modern cryptographic key derivation and are never stored in plain text or returned in API responses.',
-      'Cloud records in Firestore enforce owner-scoped access rules so each signed-in student can access only their own profile, bookmarks, and download history.',
+      'Google Sign-In is handled over encrypted OAuth 2.0 tokens via Supabase Authentication. For email-based accounts, passwords are hashed using modern cryptographic key derivation and are never stored in plain text or returned in API responses.',
+      'Cloud records in Supabase PostgreSQL enforce Row Level Security (RLS) access policies so each signed-in student can access only their own profile, bookmarks, and download history.',
     ],
   },
   {

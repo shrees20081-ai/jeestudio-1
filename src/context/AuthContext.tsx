@@ -1,29 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updateProfile,
-  User,
-} from 'firebase/auth';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import type { SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabase-js';
+import { ensureSupabaseClient, getSupabaseClientSync } from '../supabase';
 import { trackGa4Event } from '../services/ga4';
 import {
   AdminUserOverview,
@@ -34,21 +11,17 @@ import {
   StudentProfile,
   StudyMaterial,
 } from '../types';
-import {
-  normalizeAdminEmail,
-  validateAdminLoginInput,
-} from '../utils/adminAuth';
-import {
-  buildBlueprintSafeUserFields,
-  formatStudentAuthError,
-  isStudentAccountComplete,
-  isTimestampLike,
-  isValidCity,
-  isValidMobileNumber,
-  isValidStudentClass,
-  needsUserProfileMigration,
-} from '../utils/studentAuth';
+import { normalizeAdminEmail, validateAdminLoginInput } from '../utils/adminAuth';
+import { formatStudentAuthError, isStudentAccountComplete, isValidCity, isValidMobileNumber } from '../utils/studentAuth';
 import { apiUrl } from '../utils/apiUrl';
+
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+  getIdToken: () => Promise<string>;
+}
 
 export interface PendingAction {
   type: 'download' | 'bookmark' | 'return';
@@ -78,7 +51,7 @@ export interface AdminUserWithDownloads extends AdminUserOverview {
 }
 
 interface AuthContextValue {
-  user: User | null;
+  user: AuthUser | null;
   studentProfile: StudentProfile | null;
   authReady: boolean;
   authBusy: boolean;
@@ -140,161 +113,190 @@ function mapAuthErrorMessage(error: unknown, fallback: string): string {
   return formatStudentAuthError(error, fallback);
 }
 
-function parseProfileSnapshot(uid: string, data: Record<string, unknown>, fallbackUser: User): StudentProfile {
+function toTimestampMs(isoOrMs: unknown): number {
+  if (typeof isoOrMs === 'number' && Number.isFinite(isoOrMs)) return isoOrMs;
+  if (typeof isoOrMs === 'string') {
+    const parsed = Date.parse(isoOrMs);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
+function extractSupabaseUserDisplay(supaUser: SupabaseAuthUser): {
+  displayName: string;
+  photoURL?: string;
+  authProvider: StudentProfile['authProvider'];
+  hasPassword: boolean;
+  mobileNumber?: string;
+  studentClass?: StudentClass;
+  city?: string;
+} {
+  const meta = (supaUser.user_metadata || {}) as Record<string, unknown>;
+  const appProviders = Array.isArray(supaUser.app_metadata?.providers)
+    ? supaUser.app_metadata.providers.map((p) => String(p).toLowerCase())
+    : typeof supaUser.app_metadata?.provider === 'string'
+      ? [supaUser.app_metadata.provider.toLowerCase()]
+      : [];
+  const idProviders = Array.isArray(supaUser.identities)
+    ? supaUser.identities.map((id) => String(id.provider || '').toLowerCase())
+    : [];
+  const providerSet = new Set([...appProviders, ...idProviders]);
+  const hasGoogle = providerSet.has('google');
+  const hasEmail = providerSet.has('email') || providerSet.has('password');
+  const authProvider: StudentProfile['authProvider'] =
+    hasGoogle && hasEmail ? 'google+password' : hasGoogle ? 'google' : 'password';
+
+  const displayName = String(
+    meta.full_name ||
+      meta.name ||
+      meta.display_name ||
+      supaUser.email?.split('@')[0] ||
+      'JEE Aspirant',
+  ).slice(0, 120);
+  const photoURL =
+    typeof meta.avatar_url === 'string'
+      ? meta.avatar_url.slice(0, 512)
+      : typeof meta.picture === 'string'
+        ? meta.picture.slice(0, 512)
+        : undefined;
+
+  const mobileNumber = isValidMobileNumber(meta.mobile_number)
+    ? meta.mobile_number.trim()
+    : undefined;
+  const studentClass =
+    meta.student_class === '11th' || meta.student_class === '12th' || meta.student_class === '12th +'
+      ? meta.student_class
+      : undefined;
+  const city = isValidCity(meta.city) ? String(meta.city).trim() : undefined;
+
+  return {
+    displayName,
+    photoURL,
+    authProvider,
+    hasPassword: hasEmail,
+    mobileNumber,
+    studentClass,
+    city,
+  };
+}
+
+function buildSupabaseAuthUser(
+  supaUser: SupabaseAuthUser,
+  getToken: () => Promise<string>,
+): AuthUser {
+  const info = extractSupabaseUserDisplay(supaUser);
+  return {
+    uid: supaUser.id,
+    email: supaUser.email ?? null,
+    displayName: info.displayName,
+    photoURL: info.photoURL ?? null,
+    getIdToken: getToken,
+  };
+}
+
+function parseSupabaseStudentRow(
+  uid: string,
+  row: Record<string, unknown>,
+  fallbackEmail: string,
+  fallbackName: string,
+  fallbackProvider: StudentProfile['authProvider'],
+): StudentProfile {
   return {
     uid,
-    displayName: String(data.displayName || fallbackUser.displayName || 'JEE Aspirant'),
-    email: String(data.email || fallbackUser.email || ''),
-    mobileNumber: typeof data.mobileNumber === 'string' ? data.mobileNumber : undefined,
+    displayName: String(row.display_name || row.displayName || fallbackName || 'JEE Aspirant'),
+    email: String(row.email || fallbackEmail || ''),
+    mobileNumber:
+      typeof (row.mobile_number ?? row.mobileNumber) === 'string'
+        ? String(row.mobile_number ?? row.mobileNumber)
+        : undefined,
     studentClass:
-      data.studentClass === '11th' || data.studentClass === '12th' || data.studentClass === '12th +'
-        ? data.studentClass
+      (row.student_class ?? row.studentClass) === '11th' ||
+      (row.student_class ?? row.studentClass) === '12th' ||
+      (row.student_class ?? row.studentClass) === '12th +'
+        ? ((row.student_class ?? row.studentClass) as StudentClass)
         : undefined,
-    city: typeof data.city === 'string' ? data.city : undefined,
+    city: typeof row.city === 'string' ? row.city : undefined,
     authProvider:
-      data.authProvider === 'google' ||
-      data.authProvider === 'password' ||
-      data.authProvider === 'google+password'
-        ? data.authProvider
-        : 'google',
-    passwordConfigured: Boolean(data.passwordConfigured),
-    profileCompleted: Boolean(data.profileCompleted),
-    photoURL: typeof data.photoURL === 'string' ? data.photoURL : fallbackUser.photoURL || undefined,
+      (row.auth_provider ?? row.authProvider) === 'google' ||
+      (row.auth_provider ?? row.authProvider) === 'password' ||
+      (row.auth_provider ?? row.authProvider) === 'google+password'
+        ? ((row.auth_provider ?? row.authProvider) as StudentProfile['authProvider'])
+        : fallbackProvider,
+    passwordConfigured: Boolean(row.password_configured ?? row.passwordConfigured),
+    profileCompleted: Boolean(row.profile_completed ?? row.profileCompleted),
+    photoURL:
+      typeof (row.photo_url ?? row.photoURL) === 'string'
+        ? String(row.photo_url ?? row.photoURL)
+        : undefined,
   };
 }
 
-const inFlightProfileSyncs = new Map<string, Promise<StudentProfile>>();
+async function fetchOrCreateSupabaseProfile(
+  supabase: SupabaseClient,
+  supaUser: SupabaseAuthUser,
+): Promise<StudentProfile> {
+  const info = extractSupabaseUserDisplay(supaUser);
+  const email = (supaUser.email || '').slice(0, 254);
 
-async function performFetchOrCreateBaseProfile(firebaseUser: User): Promise<StudentProfile> {
-  const uid = firebaseUser.uid;
-  const userPath = `users/${uid}`;
-  const userRef = doc(db, 'users', uid);
+  const { data: existingRow } = await supabase
+    .from('students')
+    .select('*')
+    .eq('uid', supaUser.id)
+    .maybeSingle();
 
-  let existingSnap;
-  try {
-    existingSnap = await getDoc(userRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
-  }
-
-  const displayName = (
-    firebaseUser.displayName ||
-    firebaseUser.email?.split('@')[0] ||
-    'JEE Aspirant'
-  ).slice(0, 120);
-  const email = (firebaseUser.email || '').slice(0, 254);
-  const photoURL = firebaseUser.photoURL ? firebaseUser.photoURL.slice(0, 512) : undefined;
-  const hasPasswordProvider = firebaseUser.providerData.some((p) => p.providerId === 'password');
-
-  if (!existingSnap.exists()) {
-    const payload = buildBlueprintSafeUserFields({
-      uid,
-      displayName,
+  if (existingRow) {
+    const mergedProvider: StudentProfile['authProvider'] =
+      existingRow.auth_provider === 'password' && info.authProvider === 'google'
+        ? 'google+password'
+        : ((existingRow.auth_provider as StudentProfile['authProvider']) || info.authProvider);
+    await supabase
+      .from('students')
+      .update({
+        last_login_at: new Date().toISOString(),
+        ...(info.photoURL ? { photo_url: info.photoURL } : {}),
+        auth_provider: mergedProvider,
+      })
+      .eq('uid', supaUser.id);
+    return parseSupabaseStudentRow(
+      supaUser.id,
+      { ...existingRow, auth_provider: mergedProvider },
       email,
-      photoURL,
-      authProvider: hasPasswordProvider ? 'password' : 'google',
-      passwordConfigured: hasPasswordProvider,
-      profileCompleted: false,
-    });
-    payload.createdAt = serverTimestamp();
-    payload.lastLoginAt = serverTimestamp();
-
-    try {
-      await setDoc(userRef, payload);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, userPath);
-    }
-    return {
-      uid,
-      displayName: String(payload.displayName),
-      email: String(payload.email),
-      authProvider: hasPasswordProvider ? 'password' : 'google',
-      passwordConfigured: hasPasswordProvider,
-      profileCompleted: false,
-      photoURL: typeof payload.photoURL === 'string' ? payload.photoURL : undefined,
-    };
+      info.displayName,
+      info.authProvider,
+    );
   }
 
-  const existingData = existingSnap.data() as Record<string, unknown>;
-  const existingAuthProvider =
-    existingData.authProvider === 'google' ||
-    existingData.authProvider === 'password' ||
-    existingData.authProvider === 'google+password'
-      ? existingData.authProvider
-      : hasPasswordProvider
-        ? 'password'
-        : 'google';
-
-  if (needsUserProfileMigration(existingData, uid)) {
-    const cleanDoc = buildBlueprintSafeUserFields({
-      uid,
-      displayName: String(existingData.displayName || displayName),
-      email: email || String(existingData.email || ''),
-      photoURL:
-        photoURL || (typeof existingData.photoURL === 'string' ? existingData.photoURL : undefined),
-      mobileNumber: isValidMobileNumber(existingData.mobileNumber)
-        ? existingData.mobileNumber
-        : undefined,
-      studentClass: isValidStudentClass(existingData.studentClass)
-        ? existingData.studentClass
-        : undefined,
-      city: isValidCity(existingData.city) ? existingData.city : undefined,
-      authProvider: existingAuthProvider,
-      passwordConfigured: Boolean(existingData.passwordConfigured || hasPasswordProvider),
-      profileCompleted: Boolean(existingData.profileCompleted),
-    });
-    cleanDoc.createdAt = isTimestampLike(existingData.createdAt)
-      ? existingData.createdAt
-      : serverTimestamp();
-    cleanDoc.lastLoginAt = serverTimestamp();
-    try {
-      await setDoc(userRef, cleanDoc);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, userPath);
-    }
-    return parseProfileSnapshot(uid, cleanDoc, firebaseUser);
-  }
-
-  const safeUpdateEmail = (email || String(existingData.email || '')).trim().slice(0, 254);
-  const updatePayload: Record<string, unknown> = {
-    displayName: String(existingData.displayName || displayName).trim().slice(0, 120) || 'JEE Aspirant',
-    email: safeUpdateEmail.length >= 3 ? safeUpdateEmail : `${uid}@jeestudio.local`,
-    lastLoginAt: serverTimestamp(),
+  const profileCompleted = Boolean(info.mobileNumber);
+  const newRow = {
+    uid: supaUser.id,
+    display_name: info.displayName,
+    email: email || `${supaUser.id}@jeestudio.local`,
+    mobile_number: info.mobileNumber || null,
+    student_class: info.studentClass || null,
+    city: info.city || null,
+    auth_provider: info.authProvider,
+    password_configured: info.hasPassword,
+    profile_completed: profileCompleted,
+    photo_url: info.photoURL || null,
+    last_login_at: new Date().toISOString(),
   };
-  if (photoURL) {
-    updatePayload.photoURL = photoURL;
-  }
-  try {
-    await updateDoc(userRef, updatePayload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, userPath);
-  }
-  return parseProfileSnapshot(uid, { ...existingData, ...updatePayload }, firebaseUser);
-}
 
-function fetchOrCreateBaseProfile(firebaseUser: User): Promise<StudentProfile> {
-  const existingPromise = inFlightProfileSyncs.get(firebaseUser.uid);
-  if (existingPromise) return existingPromise;
-
-  const nextPromise = performFetchOrCreateBaseProfile(firebaseUser).finally(() => {
-    inFlightProfileSyncs.delete(firebaseUser.uid);
-  });
-  inFlightProfileSyncs.set(firebaseUser.uid, nextPromise);
-  return nextPromise;
+  await supabase.from('students').upsert(newRow, { onConflict: 'uid' });
+  return parseSupabaseStudentRow(supaUser.id, newRow, email, info.displayName, info.authProvider);
 }
 
 async function syncStudentProfileToServer(
-  firebaseUser: User,
+  accessToken: string,
   profile: StudentProfile,
   password?: string,
 ): Promise<void> {
+  if (!accessToken) return;
   try {
-    const idToken = await firebaseUser.getIdToken();
     await fetch(apiUrl('/api/students/sync'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
         displayName: profile.displayName,
@@ -313,34 +315,8 @@ async function syncStudentProfileToServer(
   }
 }
 
-async function syncStudentDownloadToServer(
-  firebaseUser: User,
-  payload: {
-    downloadId: string;
-    materialId: string;
-    materialTitle: string;
-    materialType: string;
-    subject: string;
-    examTrack: string;
-  },
-): Promise<void> {
-  try {
-    const idToken = await firebaseUser.getIdToken();
-    await fetch(apiUrl('/api/students/downloads'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    // Non-blocking sync
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -359,6 +335,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [adminChecked, setAdminChecked] = useState(false);
   const isAdmin = Boolean(adminToken);
 
+  const studentTokenRef = useRef<string | null>(null);
+  const userRef = useRef<AuthUser | null>(null);
+  userRef.current = user;
+
   const returnHandlerRef = useRef<
     ((material: StudyMaterial, actionType: PendingAction['type']) => void) | null
   >(null);
@@ -371,6 +351,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pendingMaterialResolverRef = useRef<
     ((slugOrId: string) => StudyMaterial | undefined) | null
   >(null);
+
+  const getCurrentAccessToken = useCallback(async (): Promise<string> => {
+    const supabase = getSupabaseClientSync();
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        studentTokenRef.current = data.session.access_token;
+        return data.session.access_token;
+      }
+    }
+    return studentTokenRef.current || '';
+  }, []);
 
   const setReturnHandler = useCallback(
     (handler: ((material: StudyMaterial, actionType: PendingAction['type']) => void) | null) => {
@@ -414,6 +406,83 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRecentRedirectMaterialId(null);
   }, []);
 
+  const loadLockerData = useCallback(
+    async (uid: string, tokenOverride?: string) => {
+      setLockerLoading(true);
+      try {
+        const supabase = getSupabaseClientSync();
+        if (supabase) {
+          const [dlRes, bmRes] = await Promise.all([
+            supabase
+              .from('student_downloads')
+              .select('*')
+              .eq('user_id', uid)
+              .order('downloaded_at', { ascending: false })
+              .limit(50),
+            supabase
+              .from('student_bookmarks')
+              .select('*')
+              .eq('user_id', uid)
+              .order('saved_at', { ascending: false })
+              .limit(50),
+          ]);
+
+          if (!dlRes.error && Array.isArray(dlRes.data)) {
+            setDownloads(
+              dlRes.data.map((row) => ({
+                downloadId: String(row.download_id),
+                userId: String(row.user_id || uid),
+                materialId: String(row.material_id || ''),
+                materialTitle: String(row.material_title || ''),
+                materialType: row.material_type,
+                subject: row.subject,
+                examTrack: row.exam_track,
+                downloadedAtMs: toTimestampMs(row.downloaded_at),
+              })),
+            );
+          }
+
+          if (!bmRes.error && Array.isArray(bmRes.data)) {
+            setBookmarks(
+              bmRes.data.map((row) => ({
+                bookmarkId: String(row.bookmark_id),
+                userId: String(row.user_id || uid),
+                materialId: String(row.material_id || ''),
+                materialTitle: String(row.material_title || ''),
+                materialType: row.material_type,
+                subject: row.subject,
+                examTrack: row.exam_track,
+                savedAtMs: toTimestampMs(row.saved_at),
+              })),
+            );
+          }
+          if (!dlRes.error || !bmRes.error) {
+            return;
+          }
+        }
+
+        const token = tokenOverride || (await getCurrentAccessToken());
+        if (!token) return;
+        const resp = await fetch(apiUrl('/api/students/me'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            downloads?: DownloadRecord[];
+            bookmarks?: BookmarkRecord[];
+          };
+          if (Array.isArray(data.downloads)) setDownloads(data.downloads);
+          if (Array.isArray(data.bookmarks)) setBookmarks(data.bookmarks);
+        }
+      } catch {
+        // Non-blocking locker refresh
+      } finally {
+        setLockerLoading(false);
+      }
+    },
+    [getCurrentAccessToken],
+  );
+
   useEffect(() => {
     let active = true;
     fetch(apiUrl('/api/admin/status'))
@@ -435,150 +504,131 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      if (nextUser) {
-        try {
-          const profile = await fetchOrCreateBaseProfile(nextUser);
-          setStudentProfile(profile);
-          void syncStudentProfileToServer(nextUser, profile);
-        } catch (err) {
-          console.error(err);
-        }
-      } else {
+    let mounted = true;
+    let unsubscribeAuth: (() => void) | null = null;
+
+    const hydrateSupabaseUser = async (
+      supabase: SupabaseClient,
+      supaUser: SupabaseAuthUser | null,
+      accessToken?: string,
+    ) => {
+      if (!mounted) return;
+      if (!supaUser) {
+        studentTokenRef.current = null;
+        setUser(null);
         setStudentProfile(null);
         setDownloads([]);
         setBookmarks([]);
+        setAuthReady(true);
+        return;
       }
+
+      if (accessToken) {
+        studentTokenRef.current = accessToken;
+      }
+      const nextUser = buildSupabaseAuthUser(supaUser, getCurrentAccessToken);
+      setUser(nextUser);
+      setAuthReady(true);
+
+      try {
+        const profile = await fetchOrCreateSupabaseProfile(supabase, supaUser);
+        if (!mounted) return;
+        setStudentProfile(profile);
+        const token = accessToken || (await getCurrentAccessToken());
+        void syncStudentProfileToServer(token, profile);
+        void loadLockerData(supaUser.id, token);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    void ensureSupabaseClient().then(async (supabase) => {
+      if (!mounted) return;
+      if (!supabase) {
+        setAuthReady(true);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      await hydrateSupabaseUser(
+        supabase,
+        data.session?.user ?? null,
+        data.session?.access_token,
+      );
+
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        void hydrateSupabaseUser(
+          supabase,
+          session?.user ?? null,
+          session?.access_token,
+        );
+      });
+      unsubscribeAuth = () => listener.subscription.unsubscribe();
     });
-    return unsubscribe;
-  }, []);
-
-  useEffect(() => {
-    const uid = user?.uid;
-    if (!authReady || !uid) {
-      setDownloads([]);
-      setBookmarks([]);
-      setLockerLoading(false);
-      return;
-    }
-
-    setLockerLoading(true);
-    const downloadsPath = `users/${uid}/downloads`;
-    const bookmarksPath = `users/${uid}/bookmarks`;
-
-    const downloadsQuery = query(
-      collection(db, 'users', uid, 'downloads'),
-      where('userId', '==', uid),
-      limit(50),
-    );
-
-    const bookmarksQuery = query(
-      collection(db, 'users', uid, 'bookmarks'),
-      where('userId', '==', uid),
-      limit(50),
-    );
-
-    const unsubDownloads = onSnapshot(
-      downloadsQuery,
-      (snapshot) => {
-        const items: DownloadRecord[] = snapshot.docs
-          .map((snap) => {
-            const data = snap.data();
-            const ts =
-              data.downloadedAt instanceof Timestamp ? data.downloadedAt.toMillis() : Date.now();
-            return {
-              downloadId: String(data.downloadId || snap.id),
-              userId: String(data.userId || uid),
-              materialId: String(data.materialId || ''),
-              materialTitle: String(data.materialTitle || ''),
-              materialType: data.materialType,
-              subject: data.subject,
-              examTrack: data.examTrack,
-              downloadedAtMs: ts,
-            };
-          })
-          .sort((a, b) => b.downloadedAtMs - a.downloadedAtMs);
-        setDownloads(items);
-        setLockerLoading(false);
-      },
-      (error) => {
-        setLockerLoading(false);
-        console.error('Firestore Error:', {
-          operationType: OperationType.LIST,
-          path: downloadsPath,
-          error: error.message,
-        });
-      },
-    );
-
-    const unsubBookmarks = onSnapshot(
-      bookmarksQuery,
-      (snapshot) => {
-        const items: BookmarkRecord[] = snapshot.docs
-          .map((snap) => {
-            const data = snap.data();
-            const ts = data.savedAt instanceof Timestamp ? data.savedAt.toMillis() : Date.now();
-            return {
-              bookmarkId: String(data.bookmarkId || snap.id),
-              userId: String(data.userId || uid),
-              materialId: String(data.materialId || ''),
-              materialTitle: String(data.materialTitle || ''),
-              materialType: data.materialType,
-              subject: data.subject,
-              examTrack: data.examTrack,
-              savedAtMs: ts,
-            };
-          })
-          .sort((a, b) => b.savedAtMs - a.savedAtMs);
-        setBookmarks(items);
-      },
-      (error) => {
-        console.error('Firestore Error:', {
-          operationType: OperationType.LIST,
-          path: bookmarksPath,
-          error: error.message,
-        });
-      },
-    );
 
     return () => {
-      unsubDownloads();
-      unsubBookmarks();
+      mounted = false;
+      unsubscribeAuth?.();
     };
-  }, [authReady, user?.uid]);
+  }, [getCurrentAccessToken, loadLockerData]);
 
   const executePdfDownload = useCallback(
-    async (material: StudyMaterial, activeUser: User): Promise<boolean> => {
+    async (material: StudyMaterial, activeUser: AuthUser): Promise<boolean> => {
       const { deliverMaterialDownload } = await import('../services/pdfGenerator');
       await deliverMaterialDownload(material);
 
       const uid = activeUser.uid;
       const downloadId = sanitizeId(`dl-${material.id}-${Date.now()}`);
-      const recordPath = `users/${uid}/downloads/${downloadId}`;
+      const nowMs = Date.now();
+      const newRecord: DownloadRecord = {
+        downloadId,
+        userId: uid,
+        materialId: material.id.slice(0, 80),
+        materialTitle: material.title.slice(0, 160),
+        materialType: material.materialType,
+        subject: material.subject,
+        examTrack: material.examTrack,
+        downloadedAtMs: nowMs,
+      };
+
+      setDownloads((prev) => [newRecord, ...prev.filter((d) => d.downloadId !== downloadId)]);
 
       try {
-        await fetchOrCreateBaseProfile(activeUser);
-        await setDoc(doc(db, 'users', uid, 'downloads', downloadId), {
-          downloadId,
-          userId: uid,
-          materialId: material.id.slice(0, 80),
-          materialTitle: material.title.slice(0, 160),
-          materialType: material.materialType,
-          subject: material.subject,
-          examTrack: material.examTrack,
-          downloadedAt: serverTimestamp(),
-        });
+        const supabase = getSupabaseClientSync();
+        if (supabase) {
+          await supabase.from('student_downloads').upsert(
+            {
+              download_id: downloadId,
+              user_id: uid,
+              material_id: newRecord.materialId,
+              material_title: newRecord.materialTitle,
+              material_type: newRecord.materialType,
+              subject: newRecord.subject,
+              exam_track: newRecord.examTrack,
+              downloaded_at: new Date(nowMs).toISOString(),
+            },
+            { onConflict: 'download_id' },
+          );
+        }
 
-        void syncStudentDownloadToServer(activeUser, {
-          downloadId,
-          materialId: material.id.slice(0, 80),
-          materialTitle: material.title.slice(0, 160),
-          materialType: material.materialType,
-          subject: material.subject,
-          examTrack: material.examTrack,
-        });
+        const token = await activeUser.getIdToken();
+        if (token) {
+          void fetch(apiUrl('/api/students/downloads'), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              downloadId,
+              materialId: newRecord.materialId,
+              materialTitle: newRecord.materialTitle,
+              materialType: newRecord.materialType,
+              subject: newRecord.subject,
+              examTrack: newRecord.examTrack,
+            }),
+          }).catch(() => {});
+        }
 
         trackGa4Event('file_download', {
           file_name: material.filename,
@@ -590,11 +640,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         return true;
       } catch (error) {
-        try {
-          handleFirestoreError(error, OperationType.CREATE, recordPath);
-        } catch (wrapped) {
-          setAuthError(formatStudentAuthError(wrapped, 'Could not save download history.'));
-        }
+        setAuthError(formatStudentAuthError(error, 'Could not save download history.'));
         return true;
       }
     },
@@ -602,54 +648,119 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const executeBookmarkToggle = useCallback(
-    async (material: StudyMaterial, activeUser: User): Promise<boolean> => {
+    async (material: StudyMaterial, activeUser: AuthUser): Promise<boolean> => {
       const uid = activeUser.uid;
       const bookmarkId = sanitizeId(`bm-${material.id}`);
-      const bookmarkPath = `users/${uid}/bookmarks/${bookmarkId}`;
-      const bookmarkRef = doc(db, 'users', uid, 'bookmarks', bookmarkId);
+      const alreadySaved = bookmarks.some((b) => b.materialId === material.id);
 
       try {
-        const existingSnap = await getDoc(bookmarkRef);
-        if (existingSnap.exists()) {
-          await deleteDoc(bookmarkRef);
-          trackGa4Event('bookmark_material', {
-            action: 'remove',
-            material_id: material.id,
-            subject: material.subject,
-          });
-          return false;
+        const supabase = getSupabaseClientSync();
+        if (supabase) {
+          if (alreadySaved) {
+            await supabase
+              .from('student_bookmarks')
+              .delete()
+              .eq('user_id', uid)
+              .eq('material_id', material.id);
+          } else {
+            await supabase.from('student_bookmarks').upsert(
+              {
+                bookmark_id: bookmarkId,
+                user_id: uid,
+                material_id: material.id.slice(0, 80),
+                material_title: material.title.slice(0, 160),
+                material_type: material.materialType,
+                subject: material.subject,
+                exam_track: material.examTrack,
+                saved_at: new Date().toISOString(),
+              },
+              { onConflict: 'bookmark_id' },
+            );
+          }
         }
-        await fetchOrCreateBaseProfile(activeUser);
-        await setDoc(bookmarkRef, {
-          bookmarkId,
-          userId: uid,
-          materialId: material.id.slice(0, 80),
-          materialTitle: material.title.slice(0, 160),
-          materialType: material.materialType,
-          subject: material.subject,
-          examTrack: material.examTrack,
-          savedAt: serverTimestamp(),
-        });
+
+        const token = await activeUser.getIdToken();
+        if (token) {
+          const resp = await fetch(apiUrl('/api/students/bookmarks/toggle'), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              bookmarkId,
+              materialId: material.id.slice(0, 80),
+              materialTitle: material.title.slice(0, 160),
+              materialType: material.materialType,
+              subject: material.subject,
+              examTrack: material.examTrack,
+            }),
+          });
+          if (resp.ok) {
+            const data = (await resp.json()) as {
+              bookmarked?: boolean;
+              bookmarks?: BookmarkRecord[];
+            };
+            if (Array.isArray(data.bookmarks)) {
+              setBookmarks(data.bookmarks);
+            }
+          }
+        } else {
+          setBookmarks((prev) =>
+            alreadySaved
+              ? prev.filter((b) => b.materialId !== material.id)
+              : [
+                  {
+                    bookmarkId,
+                    userId: uid,
+                    materialId: material.id.slice(0, 80),
+                    materialTitle: material.title.slice(0, 160),
+                    materialType: material.materialType,
+                    subject: material.subject,
+                    examTrack: material.examTrack,
+                    savedAtMs: Date.now(),
+                  },
+                  ...prev,
+                ],
+          );
+        }
+
+        if (supabase) {
+          setBookmarks((prev) =>
+            alreadySaved
+              ? prev.filter((b) => b.materialId !== material.id)
+              : [
+                  {
+                    bookmarkId,
+                    userId: uid,
+                    materialId: material.id.slice(0, 80),
+                    materialTitle: material.title.slice(0, 160),
+                    materialType: material.materialType,
+                    subject: material.subject,
+                    examTrack: material.examTrack,
+                    savedAtMs: Date.now(),
+                  },
+                  ...prev.filter((b) => b.materialId !== material.id),
+                ],
+          );
+        }
+
         trackGa4Event('bookmark_material', {
-          action: 'add',
+          action: alreadySaved ? 'remove' : 'add',
           material_id: material.id,
           subject: material.subject,
         });
-        return true;
+        return !alreadySaved;
       } catch (error) {
-        try {
-          handleFirestoreError(error, OperationType.WRITE, bookmarkPath);
-        } catch (wrapped) {
-          setAuthError(formatStudentAuthError(wrapped, 'Could not update bookmark right now.'));
-        }
-        return false;
+        setAuthError(formatStudentAuthError(error, 'Could not update bookmark right now.'));
+        return alreadySaved;
       }
     },
-    [],
+    [bookmarks],
   );
 
   const finalizeAuthRedirect = useCallback(
-    async (activeUser: User, actionToRun: PendingAction | null) => {
+    async (activeUser: AuthUser, actionToRun: PendingAction | null) => {
       setSignInModalOpen(false);
       setSignInStep('auth');
       setPendingAction(null);
@@ -712,7 +823,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const needsStep2 = Boolean(
-        auth.currentUser &&
+        userRef.current &&
           (!studentProfile?.profileCompleted || !studentProfile?.mobileNumber),
       );
       const nextStep: SignInModalStep = needsStep2 ? 'complete-google-profile' : 'auth';
@@ -742,34 +853,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const profile = await fetchOrCreateBaseProfile(result.user);
-      setStudentProfile(profile);
-      trackGa4Event('login', { method: 'google', role: 'student' });
-
-      const needsOnboarding = !profile.profileCompleted || !profile.mobileNumber;
-
-      if (needsOnboarding) {
-        setSignInStep('complete-google-profile');
-        if (authRouteHandlerRef.current) {
-          authRouteHandlerRef.current('complete-google-profile', pendingAction?.material);
-        }
+      const supabase = await ensureSupabaseClient();
+      if (!supabase) {
+        setAuthError(
+          'Google Sign-In requires Supabase configuration (SUPABASE_URL and SUPABASE_ANON_KEY). Use the manual student sign-up form below or add your Supabase credentials.',
+        );
         return;
       }
 
-      await finalizeAuthRedirect(result.user, pendingAction);
+      trackGa4Event('login', { method: 'google', role: 'student' });
+      const redirectTo =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}${window.location.search}`
+          : undefined;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
+      });
+      if (error) throw error;
     } catch (error) {
-      setAuthError(mapAuthErrorMessage(error, 'Unable to complete Google Sign-In.'));
+      setAuthError(mapAuthErrorMessage(error, 'Unable to start Google Sign-In with Supabase.'));
     } finally {
       setAuthBusy(false);
     }
-  }, [finalizeAuthRedirect, pendingAction]);
+  }, []);
 
   const completeGoogleOnboarding = useCallback(
     async (input: GoogleCompletionInput) => {
-      const currentUser = auth.currentUser;
+      const currentUser = userRef.current;
       if (!currentUser || !currentUser.email) {
-        setAuthError('Session expired. Please continue with Google again.');
+        setAuthError('Session expired. Please sign in again.');
         setSignInStep('auth');
         return;
       }
@@ -783,122 +896,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthBusy(true);
       setAuthError(null);
       try {
-        const hasExistingPasswordProvider = currentUser.providerData.some(
-          (p) => p.providerId === 'password',
-        );
-        const uid = currentUser.uid;
-        const userRef = doc(db, 'users', uid);
-        const existingSnap = await getDoc(userRef);
+        const supabase = await ensureSupabaseClient();
         const baseDisplayName = (
           currentUser.displayName ||
           currentUser.email.split('@')[0] ||
           'JEE Aspirant'
         ).slice(0, 120);
-        const basePhoto = currentUser.photoURL ? currentUser.photoURL.slice(0, 512) : undefined;
+        const authProviderValue = studentProfile?.authProvider || 'google';
+        const hasPassword = Boolean(studentProfile?.passwordConfigured);
 
-        const existingData = existingSnap.exists()
-          ? (existingSnap.data() as Record<string, unknown>)
-          : undefined;
-        const hasPassword = Boolean(
-          hasExistingPasswordProvider || existingData?.passwordConfigured,
-        );
-        const authProviderValue: StudentProfile['authProvider'] = hasPassword
-          ? 'google+password'
-          : 'google';
-
-        if (!existingSnap.exists()) {
-          const createPayload = buildBlueprintSafeUserFields({
-            uid,
-            displayName: baseDisplayName,
-            email: currentUser.email,
-            photoURL: basePhoto,
-            mobileNumber: cleanMobile,
-            studentClass: input.studentClass,
-            city: input.city,
-            authProvider: authProviderValue,
-            passwordConfigured: hasPassword,
-            profileCompleted: true,
-          });
-          createPayload.createdAt = serverTimestamp();
-          createPayload.lastLoginAt = serverTimestamp();
-
-          try {
-            await setDoc(userRef, createPayload);
-          } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, `users/${uid}`);
-          }
-        } else if (existingData) {
-          if (needsUserProfileMigration(existingData, uid)) {
-            const cleanFullDoc = buildBlueprintSafeUserFields({
-              uid,
-              displayName: String(existingData.displayName || baseDisplayName),
-              email: currentUser.email || String(existingData.email || ''),
-              photoURL:
-                basePhoto ||
-                (typeof existingData.photoURL === 'string' ? existingData.photoURL : undefined),
-              mobileNumber: cleanMobile,
-              studentClass:
-                input.studentClass ||
-                (isValidStudentClass(existingData.studentClass)
-                  ? existingData.studentClass
-                  : undefined),
+        if (supabase) {
+          const { error: upsertErr } = await supabase.from('students').upsert(
+            {
+              uid: currentUser.uid,
+              display_name: baseDisplayName,
+              email: currentUser.email,
+              mobile_number: cleanMobile,
+              student_class: input.studentClass || studentProfile?.studentClass || null,
               city: isValidCity(input.city)
-                ? input.city
-                : isValidCity(existingData.city)
-                  ? existingData.city
-                  : undefined,
-              authProvider: authProviderValue,
-              passwordConfigured: hasPassword,
-              profileCompleted: true,
-            });
-            cleanFullDoc.createdAt = isTimestampLike(existingData.createdAt)
-              ? existingData.createdAt
-              : serverTimestamp();
-            cleanFullDoc.lastLoginAt = serverTimestamp();
-            try {
-              await setDoc(userRef, cleanFullDoc);
-            } catch (err) {
-              handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
-            }
-          } else {
-            const updatePayload: Record<string, unknown> = {
-              mobileNumber: cleanMobile,
-              authProvider: authProviderValue,
-              passwordConfigured: hasPassword,
-              profileCompleted: true,
-              lastLoginAt: serverTimestamp(),
-            };
-            if (input.studentClass) updatePayload.studentClass = input.studentClass;
-            if (isValidCity(input.city)) {
-              updatePayload.city = input.city.trim().slice(0, 80);
-            }
-            try {
-              await updateDoc(userRef, updatePayload);
-            } catch (err) {
-              handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
-            }
-          }
+                ? input.city.trim().slice(0, 80)
+                : studentProfile?.city || null,
+              auth_provider: authProviderValue,
+              password_configured: hasPassword,
+              profile_completed: true,
+              photo_url: currentUser.photoURL || null,
+              last_login_at: new Date().toISOString(),
+            },
+            { onConflict: 'uid' },
+          );
+          if (upsertErr) throw upsertErr;
         }
 
         const syncedProfile: StudentProfile = {
-          uid,
+          uid: currentUser.uid,
           displayName: baseDisplayName,
-          email: currentUser.email || '',
+          email: currentUser.email,
           mobileNumber: cleanMobile,
-          studentClass: input.studentClass,
-          city: isValidCity(input.city) ? input.city.trim() : undefined,
+          studentClass: input.studentClass || studentProfile?.studentClass,
+          city: (isValidCity(input.city) ? input.city.trim() : undefined) || studentProfile?.city,
           authProvider: authProviderValue,
           passwordConfigured: hasPassword,
           profileCompleted: true,
-          photoURL: basePhoto,
+          photoURL: currentUser.photoURL || undefined,
         };
-        setStudentProfile((prev) => ({
-          ...syncedProfile,
-          displayName: prev?.displayName || syncedProfile.displayName,
-          studentClass: input.studentClass || prev?.studentClass,
-          city: (isValidCity(input.city) ? input.city.trim() : undefined) || prev?.city,
-        }));
-        void syncStudentProfileToServer(currentUser, syncedProfile);
+        setStudentProfile(syncedProfile);
+        const token = await currentUser.getIdToken();
+        await syncStudentProfileToServer(token, syncedProfile);
 
         trackGa4Event('sign_up', {
           method: authProviderValue,
@@ -914,13 +957,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthBusy(false);
       }
     },
-    [finalizeAuthRedirect, pendingAction],
+    [finalizeAuthRedirect, pendingAction, studentProfile],
   );
 
   const signUpWithEmail = useCallback(
     async (input: EmailSignUpInput) => {
       const cleanName = input.name.trim();
-      const cleanEmail = input.email.trim();
+      const cleanEmail = input.email.trim().toLowerCase();
       const cleanMobile = input.mobileNumber.trim();
       const cleanCity = input.city.trim();
 
@@ -948,44 +991,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthBusy(true);
       setAuthError(null);
       try {
-        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, input.password);
-        await updateProfile(cred.user, { displayName: cleanName.slice(0, 120) });
+        const supabase = await ensureSupabaseClient();
+        if (supabase) {
+          const { data, error } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: input.password,
+            options: {
+              data: {
+                display_name: cleanName.slice(0, 120),
+                full_name: cleanName.slice(0, 120),
+                mobile_number: cleanMobile,
+                student_class: input.studentClass,
+                city: cleanCity.slice(0, 80),
+              },
+            },
+          });
+          if (error) throw error;
+          if (!data.user) {
+            throw new Error('Unable to create your Supabase student account.');
+          }
 
-        const uid = cred.user.uid;
-        const userRef = doc(db, 'users', uid);
-        const profilePayload = {
-          uid,
-          displayName: cleanName.slice(0, 120),
-          email: cleanEmail.slice(0, 254),
-          mobileNumber: cleanMobile,
-          studentClass: input.studentClass,
-          city: cleanCity.slice(0, 80),
-          authProvider: 'password' as const,
-          passwordConfigured: true,
-          profileCompleted: true,
-          createdAt: serverTimestamp(),
-          lastLoginAt: serverTimestamp(),
-        };
+          if (!data.session) {
+            setAuthError(
+              `Verification link sent to ${cleanEmail}. Confirm your email and then log in under Existing Student Log In.`,
+            );
+            return;
+          }
 
-        try {
-          await setDoc(userRef, profilePayload);
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `users/${uid}`);
+          studentTokenRef.current = data.session.access_token;
+          const nextUser = buildSupabaseAuthUser(data.user, getCurrentAccessToken);
+          const createdProfile: StudentProfile = {
+            uid: data.user.id,
+            displayName: cleanName.slice(0, 120),
+            email: cleanEmail.slice(0, 254),
+            mobileNumber: cleanMobile,
+            studentClass: input.studentClass,
+            city: cleanCity.slice(0, 80),
+            authProvider: 'password',
+            passwordConfigured: true,
+            profileCompleted: true,
+          };
+
+          await supabase.from('students').upsert(
+            {
+              uid: data.user.id,
+              display_name: createdProfile.displayName,
+              email: createdProfile.email,
+              mobile_number: createdProfile.mobileNumber,
+              student_class: createdProfile.studentClass,
+              city: createdProfile.city,
+              auth_provider: 'password',
+              password_configured: true,
+              profile_completed: true,
+              last_login_at: new Date().toISOString(),
+            },
+            { onConflict: 'uid' },
+          );
+
+          setUser(nextUser);
+          setStudentProfile(createdProfile);
+          await syncStudentProfileToServer(data.session.access_token, createdProfile);
+
+          trackGa4Event('sign_up', {
+            method: 'supabase_email',
+            student_class: input.studentClass,
+            city: cleanCity,
+          });
+
+          await finalizeAuthRedirect(nextUser, pendingAction);
+          return;
         }
 
-        const createdProfile: StudentProfile = {
-          uid,
-          displayName: profilePayload.displayName,
-          email: profilePayload.email,
-          mobileNumber: profilePayload.mobileNumber,
-          studentClass: profilePayload.studentClass,
-          city: profilePayload.city,
-          authProvider: 'password',
-          passwordConfigured: true,
-          profileCompleted: true,
+        // Server-managed SQLite student sign-up fallback when Supabase env vars are not yet set
+        const resp = await fetch(apiUrl('/api/students/register'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: cleanName,
+            email: cleanEmail,
+            mobileNumber: cleanMobile,
+            studentClass: input.studentClass,
+            city: cleanCity,
+            password: input.password,
+          }),
+        });
+        const data = (await resp.json().catch(() => ({}))) as {
+          token?: string;
+          profile?: StudentProfile;
+          downloads?: DownloadRecord[];
+          bookmarks?: BookmarkRecord[];
+          error?: string;
         };
-        setStudentProfile(createdProfile);
-        void syncStudentProfileToServer(cred.user, createdProfile);
+        if (!resp.ok || !data.token || !data.profile) {
+          throw new Error(data.error || 'Unable to create your student account.');
+        }
+
+        studentTokenRef.current = data.token;
+        const nextUser: AuthUser = {
+          uid: data.profile.uid,
+          email: data.profile.email,
+          displayName: data.profile.displayName,
+          photoURL: data.profile.photoURL ?? null,
+          getIdToken: async () => studentTokenRef.current || '',
+        };
+        setUser(nextUser);
+        setStudentProfile(data.profile);
+        setDownloads(data.downloads || []);
+        setBookmarks(data.bookmarks || []);
 
         trackGa4Event('sign_up', {
           method: 'email_form',
@@ -993,19 +1105,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           city: cleanCity,
         });
 
-        await finalizeAuthRedirect(cred.user, pendingAction);
+        await finalizeAuthRedirect(nextUser, pendingAction);
       } catch (error) {
         setAuthError(mapAuthErrorMessage(error, 'Unable to create your student account.'));
       } finally {
         setAuthBusy(false);
       }
     },
-    [finalizeAuthRedirect, pendingAction],
+    [finalizeAuthRedirect, getCurrentAccessToken, pendingAction],
   );
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         setAuthError('Please enter a valid email address.');
         return;
       }
@@ -1017,24 +1130,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthBusy(true);
       setAuthError(null);
       try {
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        const profile = await fetchOrCreateBaseProfile(cred.user);
-        setStudentProfile(profile);
+        const supabase = await ensureSupabaseClient();
+        if (supabase) {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password,
+          });
+          if (error) throw error;
+          if (!data.user || !data.session) {
+            throw new Error('Unable to establish Supabase session.');
+          }
+
+          studentTokenRef.current = data.session.access_token;
+          const nextUser = buildSupabaseAuthUser(data.user, getCurrentAccessToken);
+          const profile = await fetchOrCreateSupabaseProfile(supabase, data.user);
+          setUser(nextUser);
+          setStudentProfile(profile);
+          void syncStudentProfileToServer(data.session.access_token, profile);
+          void loadLockerData(data.user.id, data.session.access_token);
+
+          trackGa4Event('login', { method: 'supabase_email', role: 'student' });
+
+          if (!profile.profileCompleted || !profile.mobileNumber) {
+            setSignInStep('complete-google-profile');
+            return;
+          }
+
+          await finalizeAuthRedirect(nextUser, pendingAction);
+          return;
+        }
+
+        const resp = await fetch(apiUrl('/api/students/login'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        const data = (await resp.json().catch(() => ({}))) as {
+          token?: string;
+          profile?: StudentProfile;
+          downloads?: DownloadRecord[];
+          bookmarks?: BookmarkRecord[];
+          error?: string;
+        };
+        if (!resp.ok || !data.token || !data.profile) {
+          throw new Error(data.error || 'Unable to sign in with email and password.');
+        }
+
+        studentTokenRef.current = data.token;
+        const nextUser: AuthUser = {
+          uid: data.profile.uid,
+          email: data.profile.email,
+          displayName: data.profile.displayName,
+          photoURL: data.profile.photoURL ?? null,
+          getIdToken: async () => studentTokenRef.current || '',
+        };
+        setUser(nextUser);
+        setStudentProfile(data.profile);
+        setDownloads(data.downloads || []);
+        setBookmarks(data.bookmarks || []);
+
         trackGa4Event('login', { method: 'email', role: 'student' });
 
-        if (!profile.profileCompleted || !profile.mobileNumber) {
+        if (!data.profile.profileCompleted || !data.profile.mobileNumber) {
           setSignInStep('complete-google-profile');
           return;
         }
 
-        await finalizeAuthRedirect(cred.user, pendingAction);
+        await finalizeAuthRedirect(nextUser, pendingAction);
       } catch (error) {
         setAuthError(mapAuthErrorMessage(error, 'Unable to sign in with email and password.'));
       } finally {
         setAuthBusy(false);
       }
     },
-    [finalizeAuthRedirect, pendingAction],
+    [finalizeAuthRedirect, getCurrentAccessToken, loadLockerData, pendingAction],
   );
 
   const signInAsAdminWithEmail = useCallback(async (email: string, password: string) => {
@@ -1121,7 +1290,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const sendStudentPasswordReset = useCallback(async (email: string) => {
     if (!email) throw new Error('Student email missing.');
-    await sendPasswordResetEmail(auth, email);
+    const supabase = await ensureSupabaseClient();
+    if (!supabase) {
+      throw new Error(
+        'Password reset emails require Supabase configuration (SUPABASE_URL and SUPABASE_ANON_KEY).',
+      );
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    });
+    if (error) throw error;
   }, []);
 
   const configureAdminPassword = useCallback(
@@ -1169,10 +1347,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       setAdminToken(null);
       setAdminUsername(null);
-      if (auth.currentUser) {
-        await signOut(auth);
+      studentTokenRef.current = null;
+      const supabase = getSupabaseClientSync();
+      if (supabase) {
+        await supabase.auth.signOut();
       }
+      setUser(null);
       setStudentProfile(null);
+      setDownloads([]);
+      setBookmarks([]);
       setSignInStep('auth');
       setAuthError(null);
       trackGa4Event('logout', { method: 'session' });
@@ -1183,7 +1366,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const ensureCompleteAuthForMaterial = useCallback(
     (material: StudyMaterial, type: 'download' | 'bookmark'): boolean => {
-      const currentUser = auth.currentUser;
+      const currentUser = userRef.current;
       if (!currentUser) {
         openSignInModal({ type, material });
         return false;
@@ -1219,7 +1402,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         return false;
       }
-      return executePdfDownload(material, auth.currentUser!);
+      return executePdfDownload(material, userRef.current!);
     },
     [ensureCompleteAuthForMaterial, executePdfDownload],
   );
@@ -1229,7 +1412,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!ensureCompleteAuthForMaterial(material, 'bookmark')) {
         return false;
       }
-      return executeBookmarkToggle(material, auth.currentUser!);
+      return executeBookmarkToggle(material, userRef.current!);
     },
     [ensureCompleteAuthForMaterial, executeBookmarkToggle],
   );
@@ -1240,65 +1423,103 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteDownloadRecord = useCallback(async (downloadId: string) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    const path = `users/${uid}/downloads/${downloadId}`;
+    const activeUser = userRef.current;
+    if (!activeUser) return;
+    setDownloads((prev) => prev.filter((d) => d.downloadId !== downloadId));
     try {
-      await deleteDoc(doc(db, 'users', uid, 'downloads', downloadId));
-    } catch (error) {
-      try {
-        handleFirestoreError(error, OperationType.DELETE, path);
-      } catch (wrapped) {
-        setAuthError(formatStudentAuthError(wrapped, 'Could not delete download entry.'));
+      const supabase = getSupabaseClientSync();
+      if (supabase) {
+        await supabase
+          .from('student_downloads')
+          .delete()
+          .eq('user_id', activeUser.uid)
+          .eq('download_id', downloadId);
       }
+      const token = await activeUser.getIdToken();
+      if (token) {
+        await fetch(apiUrl(`/api/students/downloads/${encodeURIComponent(downloadId)}`), {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      }
+    } catch (error) {
+      setAuthError(formatStudentAuthError(error, 'Could not delete download entry.'));
     }
   }, []);
 
   const submitMaterialRequest = useCallback(
     async (input: MaterialRequestInput): Promise<{ persistedToCloud: boolean }> => {
-      const activeUser = auth.currentUser;
+      const activeUser = userRef.current;
       trackGa4Event('request_material', {
         subject: input.subject,
         exam_track: input.examTrack,
         authenticated: Boolean(activeUser),
       });
 
-      if (!activeUser) {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (activeUser) {
         try {
-          const existing = JSON.parse(
-            window.localStorage.getItem('jeestudio_material_requests') || '[]',
-          ) as unknown[];
-          existing.unshift({ ...input, submittedAt: new Date().toISOString() });
-          window.localStorage.setItem(
-            'jeestudio_material_requests',
-            JSON.stringify(existing.slice(0, 10)),
-          );
+          const token = await activeUser.getIdToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
         } catch {
-          // Ignore storage quota errors
+          // Continue cleanly
         }
-        return { persistedToCloud: false };
       }
 
-      const requestId = sanitizeId(
-        `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      );
-      const requestPath = `material_requests/${requestId}`;
       try {
-        await setDoc(doc(db, 'material_requests', requestId), {
-          requestId,
-          userId: activeUser.uid,
-          studentName: input.studentName.trim().slice(0, 100),
-          email: input.email.trim().slice(0, 254),
-          materialTitle: input.materialTitle.trim().slice(0, 160),
-          subject: input.subject,
-          examTrack: input.examTrack,
-          notes: input.notes.trim().slice(0, 1500),
-          createdAt: serverTimestamp(),
+        const resp = await fetch(apiUrl('/api/students/requests'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            studentName: input.studentName.trim().slice(0, 100),
+            email: input.email.trim().slice(0, 254),
+            materialTitle: input.materialTitle.trim().slice(0, 160),
+            subject: input.subject,
+            examTrack: input.examTrack,
+            notes: input.notes.trim().slice(0, 1500),
+          }),
         });
-        return { persistedToCloud: true };
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, requestPath);
+        if (resp.ok) {
+          const data = (await resp.json().catch(() => ({}))) as { persistedToCloud?: boolean };
+          return { persistedToCloud: Boolean(data.persistedToCloud || activeUser) };
+        }
+      } catch {
+        // Fallback to direct Supabase insert below
       }
+
+      const supabase = getSupabaseClientSync();
+      if (supabase) {
+        const requestId = sanitizeId(
+          `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        );
+        const { error } = await supabase.from('material_requests').insert({
+          request_id: requestId,
+          user_id: activeUser?.uid ?? null,
+          student_name: input.studentName.trim().slice(0, 100),
+          email: input.email.trim().slice(0, 254),
+          material_title: input.materialTitle.trim().slice(0, 160),
+          subject: input.subject,
+          exam_track: input.examTrack,
+          notes: input.notes.trim().slice(0, 1500),
+        });
+        if (!error) {
+          return { persistedToCloud: true };
+        }
+      }
+
+      try {
+        const existing = JSON.parse(
+          window.localStorage.getItem('jeestudio_material_requests') || '[]',
+        ) as unknown[];
+        existing.unshift({ ...input, submittedAt: new Date().toISOString() });
+        window.localStorage.setItem(
+          'jeestudio_material_requests',
+          JSON.stringify(existing.slice(0, 10)),
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return { persistedToCloud: false };
     },
     [],
   );

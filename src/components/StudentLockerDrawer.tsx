@@ -127,7 +127,7 @@ export function StudentLockerDrawer({
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {lockerLoading ? (
             <p className="text-xs text-[#57534E] dark:text-[#B8ACA3]">
-              Syncing your Cloud Firestore account...
+              Syncing your Supabase student account...
             </p>
           ) : activeTab === 'bookmarks' ? (
             bookmarks.length === 0 ? (

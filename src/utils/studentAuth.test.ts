@@ -7,30 +7,31 @@ import {
   needsUserProfileMigration,
 } from './studentAuth.ts';
 
-test('formatStudentAuthError unwraps raw Firestore JSON into clean user message', () => {
-  const jsonErr = new Error(
+test('formatStudentAuthError maps Supabase RLS and auth errors into clean user messages', () => {
+  const rlsErr = new Error(
     JSON.stringify({
-      error: 'Missing or insufficient permissions.',
-      operationType: 'write',
-      path: 'users/jfOeomOeUiMRdEjXYJXQq9hLZUzl',
-      authInfo: {
-        userId: 'jfOeomOeUiMRdEjXYJXQq9hLZUzl',
-        email: 'webpro.devolopers@gmail.com',
-      },
+      error: 'new row violates row-level security policy for table "students"',
     }),
   );
+  const formattedRls = formatStudentAuthError(rlsErr, 'Fallback');
+  assert.match(formattedRls, /sync your student profile permissions/i);
 
-  const formatted = formatStudentAuthError(jsonErr, 'Fallback');
-  assert.ok(!formatted.includes('authInfo'));
-  assert.ok(!formatted.includes('jfOeomOeUiMRdEjXYJXQq9hLZUzl'));
-  assert.match(formatted, /sync your student profile permissions/i);
-});
-
-test('formatStudentAuthError explains disabled Email/Password with Google CTA', () => {
-  const err = new Error('Firebase: Error (auth/operation-not-allowed).');
-  const formatted = formatStudentAuthError(err, 'Fallback');
-  assert.match(formatted, /Continue with Google/i);
-  assert.ok(!formatted.includes('Firebase Console'));
+  assert.match(
+    formatStudentAuthError(new Error('Invalid login credentials'), 'Fallback'),
+    /Invalid email or password/i,
+  );
+  assert.match(
+    formatStudentAuthError(new Error('User already registered'), 'Fallback'),
+    /already exists/i,
+  );
+  assert.match(
+    formatStudentAuthError(new Error('Email not confirmed'), 'Fallback'),
+    /verify your email/i,
+  );
+  assert.match(
+    formatStudentAuthError(new Error('Email logins are disabled'), 'Fallback'),
+    /Continue with Google/i,
+  );
 });
 
 test('needsUserProfileMigration detects missing createdAt, null values, or extra legacy keys', () => {
@@ -38,8 +39,8 @@ test('needsUserProfileMigration detects missing createdAt, null values, or extra
     uid: 'user-1',
     displayName: 'Aarav',
     email: 'aarav@example.com',
-    createdAt: { seconds: 1700000000, toMillis: () => 1700000000000 },
-    lastLoginAt: { seconds: 1700000000, toMillis: () => 1700000000000 },
+    createdAt: '2026-12-12T10:00:00.000Z',
+    lastLoginAt: '2026-12-12T10:00:00.000Z',
     profileCompleted: true,
   };
   assert.equal(needsUserProfileMigration(validDoc, 'user-1'), false);
