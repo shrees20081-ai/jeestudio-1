@@ -82,7 +82,7 @@ export function FaqSection({ onJumpToMaterial }: FaqSectionProps) {
               Frequently Asked Questions about JEE PDFs &amp; PYQs
             </h2>
             <p className="mt-2.5 text-sm text-[#57534E] dark:text-[#B8ACA3] max-w-2xl">
-              Direct 40–60 word answers covering uploaded JEE books, 2019–2026 solved PYQs, sample papers, 2026 NTA syllabus updates, and the student sign-up flow.
+              Direct 40–60 word answers covering JEE books, 2024–2026 January &amp; April shift solved PYQs, subject-wise notes, sample papers, 2026 NTA syllabus updates, and the student sign-up flow.
             </p>
           </div>
 

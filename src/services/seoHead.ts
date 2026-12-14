@@ -10,7 +10,7 @@ import { assetUrl } from '../utils/apiUrl';
 
 const DEFAULT_TITLE = 'JEE Books, PYQs, Notes & Formula Cards PDF | JEESTUDIO';
 const DEFAULT_DESCRIPTION =
-  'Download JEE Main & Advanced books, 2019–2026 solved PYQs, sample papers, notes, and formula cards PDF for Physics, Chemistry, and Maths. Sign up free.';
+  'Download JEE Main & Advanced books, 2024–2026 Jan & Apr shift solved PYQs, subject-wise PCM notes, sample papers, and formula cards PDF. Sign up free.';
 
 function setMetaContent(selector: string, content: string): void {
   const el = document.querySelector(selector);
@@ -191,7 +191,7 @@ export function updateAboutSeoContext(): void {
   if (typeof document === 'undefined') return;
   const title = 'About JEESTUDIO | JEE Main & Advanced Study Archive';
   const description =
-    'Learn how JEESTUDIO organizes Physics, Chemistry, and Mathematics JEE books, 2019–2026 solved PYQs, notes, and formula cards for aspirants.';
+    'Learn how JEESTUDIO organizes Physics, Chemistry, and Mathematics JEE books, year-wise 2024–2026 Jan & Apr solved PYQs, subject-wise notes, and formula cards for aspirants.';
   document.title = title;
   setMetaContent('meta[name="robots"]', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
   setMetaContent('meta[name="description"]', description);
@@ -309,9 +309,19 @@ export function updatePrivacySeoContext(): void {
 
 export function updateDownloadPageSeoContext(material: StudyMaterial): void {
   if (typeof document === 'undefined') return;
-  const title = material.seoTitle || `${material.title.slice(0, 44)} | JEESTUDIO PDF`;
-  const description = (material.seoDescription || material.summary).slice(0, 160);
-  const downloadPath = `/download/${material.slug}`;
+  const subjLabel = material.subject === 'All' ? 'Physics, Chemistry & Mathematics' : material.subject;
+  const trackLabel = material.examTrack === 'Both' ? 'JEE Main & JEE Advanced' : material.examTrack;
+  const title =
+    material.seoTitle?.trim() ||
+    (() => {
+      const raw = `${material.title} | ${trackLabel} PDF · JEESTUDIO`;
+      return raw.length <= 68 ? raw : `${material.title.slice(0, 52).trim()} | JEESTUDIO PDF`;
+    })();
+  const description = (
+    material.seoDescription?.trim() ||
+    `${material.summary} (${material.pageCount} pages, ${subjLabel}, ${material.editionOrYear}).`
+  ).slice(0, 160);
+  const canonicalPath = `/materials/${encodeURIComponent(material.slug)}`;
 
   document.title = title;
   setMetaContent('meta[name="robots"]', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
@@ -320,7 +330,89 @@ export function updateDownloadPageSeoContext(material: StudyMaterial): void {
   setMetaContent('meta[property="og:description"]', description);
   setMetaContent('meta[name="twitter:title"]', title);
   setMetaContent('meta[name="twitter:description"]', description);
-  const canonicalUrl = syncCanonicalUrl(undefined, downloadPath);
+  const canonicalUrl = syncCanonicalUrl(undefined, canonicalPath);
+
+  const topicPreview = material.topics.slice(0, 3).join(', ') || subjLabel;
+  const faqItems = [
+    {
+      question: `What topics and chapters are covered in ${material.title}?`,
+      answer: `${material.title} (${material.pageCount} pages, ${material.fileSizeLabel}) covers ${topicPreview} for ${trackLabel}. ${material.summary}`,
+    },
+    {
+      question: `Is this ${material.materialType} PDF aligned with the latest ${material.editionOrYear} JEE syllabus?`,
+      answer: `Yes. Curated by ${material.authorOrSource}, this ${material.materialType.toLowerCase()} pack focuses strictly on tested ${trackLabel} ${subjLabel} concepts with solved derivations and exam-key checks.`,
+    },
+    {
+      question: `How can I download and save ${material.filename} to My Account?`,
+      answer: `Register or log in free using the Student Sign-Up panel directly alongside this material page (via Continue with Google or your student details). Once signed in, the download button unlocks immediately and saves the PDF to your cloud My Account locker.`,
+    },
+  ];
+
+  const graphNodes: Record<string, unknown>[] = [
+    {
+      '@type': 'EducationalOrganization',
+      '@id': `${window.location.origin}#organization`,
+      name: 'JEESTUDIO',
+      url: window.location.origin,
+    },
+    {
+      '@type': 'LearningResource',
+      name: material.title,
+      description,
+      educationalLevel: trackLabel,
+      learningResourceType: material.materialType,
+      about: subjLabel,
+      keywords: [material.materialType, subjLabel, trackLabel, material.editionOrYear, ...material.topics].join(', '),
+      author: { '@type': 'Organization', name: material.authorOrSource },
+      encodingFormat: 'application/pdf',
+      numberOfPages: material.pageCount,
+      isAccessibleForFree: true,
+      url: canonicalUrl,
+      provider: { '@type': 'EducationalOrganization', name: 'JEESTUDIO' },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'JEESTUDIO Home', item: window.location.origin },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: material.materialType,
+          item: `${window.location.origin}/#${
+            material.materialType === 'Notes'
+              ? 'notes-section'
+              : material.materialType === 'Previous Year Papers'
+                ? 'pyq-archive'
+                : 'library'
+          }`,
+        },
+        { '@type': 'ListItem', position: 3, name: material.title, item: canonicalUrl },
+      ],
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqItems.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    },
+  ];
+
+  if (material.materialType === 'Previous Year Papers') {
+    graphNodes.push({
+      '@type': 'Dataset',
+      name: material.title,
+      description,
+      temporalCoverage: material.editionOrYear,
+      creator: { '@type': 'Organization', name: material.authorOrSource },
+      isAccessibleForFree: true,
+      url: canonicalUrl,
+    });
+  }
 
   const existingDynamicLd = document.getElementById('jeestudio-dynamic-ld');
   const script = existingDynamicLd || document.createElement('script');
@@ -329,30 +421,7 @@ export function updateDownloadPageSeoContext(material: StudyMaterial): void {
   script.textContent = JSON.stringify(
     {
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'LearningResource',
-          name: material.title,
-          description: material.summary,
-          educationalLevel: material.examTrack,
-          learningResourceType: material.materialType,
-          about: material.subject,
-          author: { '@type': 'Organization', name: material.authorOrSource },
-          encodingFormat: 'application/pdf',
-          numberOfPages: material.pageCount,
-          isAccessibleForFree: true,
-          url: canonicalUrl,
-          provider: { '@type': 'EducationalOrganization', name: 'JEESTUDIO' },
-        },
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'JEESTUDIO Home', item: window.location.origin },
-            { '@type': 'ListItem', position: 2, name: material.materialType, item: `${window.location.origin}/#library` },
-            { '@type': 'ListItem', position: 3, name: material.title, item: canonicalUrl },
-          ],
-        },
-      ],
+      '@graph': graphNodes,
     },
     null,
     2,

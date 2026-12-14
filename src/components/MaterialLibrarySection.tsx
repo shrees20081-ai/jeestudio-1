@@ -18,6 +18,11 @@ import {
   SubjectFilter,
 } from '../types';
 import { isStudentAccountComplete } from '../utils/studentAuth';
+import {
+  comparePyqMaterials,
+  extractPyqMeta,
+  getAvailablePyqYears,
+} from '../utils/pyqSort';
 
 interface MaterialLibrarySectionProps {
   selectedType: MaterialTypeFilter;
@@ -65,11 +70,19 @@ export function MaterialLibrarySection({
 
   const isAccountReady = isStudentAccountComplete(Boolean(user), studentProfile);
   const [examTrack, setExamTrack] = useState<ExamTrackFilter>('All');
+  const [pyqYearFilter, setPyqYearFilter] = useState<'All' | number>('All');
+  const [pyqSessionFilter, setPyqSessionFilter] = useState<'All' | 'January' | 'April' | 'Advanced'>('All');
   const [downloadedFeedbackId, setDownloadedFeedbackId] = useState<string | null>(null);
+
+  const availablePyqYears = useMemo(() => {
+    const pyqs = materials.filter((m) => m.materialType === 'Previous Year Papers');
+    const years = getAvailablePyqYears(pyqs);
+    return years.length > 0 ? years : [2026, 2025, 2024];
+  }, [materials]);
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return materials.filter((item) => {
+    const matched = materials.filter((item) => {
       if (selectedType !== 'All' && item.materialType !== selectedType) return false;
       if (selectedSubject !== 'All' && item.subject !== 'All' && item.subject !== selectedSubject) {
         return false;
@@ -77,18 +90,39 @@ export function MaterialLibrarySection({
       if (examTrack !== 'All' && item.examTrack !== 'Both' && item.examTrack !== examTrack) {
         return false;
       }
+      if (selectedType === 'Previous Year Papers') {
+        const meta = extractPyqMeta(item);
+        if (pyqYearFilter !== 'All' && meta.year !== pyqYearFilter) return false;
+        if (pyqSessionFilter !== 'All' && meta.session !== pyqSessionFilter) return false;
+      }
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
         item.authorOrSource.toLowerCase().includes(q) ||
+        item.editionOrYear.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
         item.topics.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [examTrack, materials, searchQuery, selectedSubject, selectedType]);
+
+    if (selectedType === 'Previous Year Papers') {
+      return [...matched].sort(comparePyqMaterials);
+    }
+
+    return [...matched].sort((a, b) => {
+      if (a.materialType === 'Previous Year Papers' && b.materialType === 'Previous Year Papers') {
+        return comparePyqMaterials(a, b);
+      }
+      return 0;
+    });
+  }, [examTrack, materials, pyqSessionFilter, pyqYearFilter, searchQuery, selectedSubject, selectedType]);
 
   const handleTypeChange = (type: MaterialTypeFilter) => {
     onSelectType(type);
+    if (type !== 'Previous Year Papers') {
+      setPyqYearFilter('All');
+      setPyqSessionFilter('All');
+    }
     trackGa4Event('filter_materials', {
       filter_group: 'material_type',
       value: type,
@@ -129,11 +163,14 @@ export function MaterialLibrarySection({
   };
 
   const handleOpenCard = (material: StudyMaterial) => {
-    handleSelectMaterialCard(material);
     onOpenDownloadPage(material);
   };
 
   const handleDownload = async (material: StudyMaterial) => {
+    if (!isAccountReady) {
+      onOpenDownloadPage(material);
+      return;
+    }
     handleSelectMaterialCard(material);
     const completed = await downloadMaterialPdf(material);
     if (completed) {
@@ -148,6 +185,8 @@ export function MaterialLibrarySection({
     onSelectType('All');
     onSelectSubject('All');
     setExamTrack('All');
+    setPyqYearFilter('All');
+    setPyqSessionFilter('All');
     onSearchChange('');
   };
 
@@ -259,6 +298,50 @@ export function MaterialLibrarySection({
           </div>
         </div>
 
+        {selectedType === 'Previous Year Papers' && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 p-3 bg-[#FFF7ED] dark:bg-[#1C1714] border border-[#FED7AA] dark:border-[#352C26] rounded-2xl">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] mr-1">
+                Year:
+              </span>
+              {(['All', ...availablePyqYears] as Array<'All' | number>).map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setPyqYearFilter(yr)}
+                  className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-colors cursor-pointer ${
+                    pyqYearFilter === yr
+                      ? 'bg-[#EA580C] text-white'
+                      : 'bg-white dark:bg-[#241E1A] text-[#57534E] dark:text-[#B8ACA3] border border-[#E7E5E4] dark:border-[#352C26]'
+                  }`}
+                >
+                  {yr === 'All' ? 'All (2026–2024)' : yr}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] mr-1">
+                Session:
+              </span>
+              {(['All', 'January', 'April', 'Advanced'] as const).map((sess) => (
+                <button
+                  key={sess}
+                  type="button"
+                  onClick={() => setPyqSessionFilter(sess)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    pyqSessionFilter === sess
+                      ? 'bg-[#EA580C] text-white'
+                      : 'bg-white dark:bg-[#241E1A] text-[#57534E] dark:text-[#B8ACA3] border border-[#E7E5E4] dark:border-[#352C26]'
+                  }`}
+                >
+                  {sess === 'All' ? 'All (Jan → Apr)' : sess === 'Advanced' ? 'JEE Adv' : `${sess} Shift`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="mt-4 flex items-center justify-between text-xs text-[#57534E] dark:text-[#B8ACA3]">
           <span className="tabular-nums">
             Showing <strong className="text-[#1C1917] dark:text-[#F5F0EB]">{filteredMaterials.length}</strong> of{' '}
@@ -267,6 +350,8 @@ export function MaterialLibrarySection({
           {(selectedType !== 'All' ||
             selectedSubject !== 'All' ||
             examTrack !== 'All' ||
+            pyqYearFilter !== 'All' ||
+            pyqSessionFilter !== 'All' ||
             searchQuery.trim() !== '') && (
             <button
               type="button"

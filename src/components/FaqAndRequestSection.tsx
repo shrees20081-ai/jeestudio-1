@@ -14,7 +14,7 @@ const HIGHLIGHTS = [
   },
   {
     icon: BookCheck,
-    title: 'Shift-Wise 2019–2026 PYQs',
+    title: 'Year-Wise 2024–2026 PYQs (Jan → Apr)',
     desc: 'Every uploaded JEE Main shift and JEE Advanced paper includes verified NTA/IIT solutions.',
   },
   {

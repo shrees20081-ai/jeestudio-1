@@ -90,7 +90,13 @@ export function HeroSection({
       content_type: 'hero_format_jump',
       item_id: type,
     });
-    document.getElementById('library')?.scrollIntoView({ behavior: 'smooth' });
+    const targetSection =
+      type === 'Notes'
+        ? 'notes-section'
+        : type === 'Previous Year Papers'
+          ? 'pyq-archive'
+          : 'library';
+    document.getElementById(targetSection)?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -114,7 +120,7 @@ export function HeroSection({
             </h1>
 
             <p className="mt-4 text-base text-[#57534E] dark:text-[#B8ACA3] leading-relaxed max-w-[54ch]">
-              Download verified JEE Main and JEE Advanced study PDFs across Physics, Chemistry, and Mathematics: H.C. Verma, I.E. Irodov, 2019–2026 shift-wise PYQs, NTA mock sample papers, chapter notes, and formula cards. Sign up once free to unlock instant downloads.
+              Download verified JEE Main and JEE Advanced study PDFs across Physics, Chemistry, and Mathematics: H.C. Verma, I.E. Irodov, year-wise 2024–2026 January &amp; April shift PYQs, NTA mock sample papers, subject-wise notes, and formula cards. Sign up once free to unlock instant downloads.
             </p>
 
             <form

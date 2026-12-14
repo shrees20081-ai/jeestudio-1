@@ -99,6 +99,13 @@ import {
   runGroqAutofillWithFallback,
   testGroqApiKeyLive,
 } from './server/groqAutofillClient.ts';
+import { JEE_MATERIALS } from './src/data/jeeMaterialsData.ts';
+import type { StudyMaterial } from './src/types.ts';
+import {
+  buildDynamicSitemapXml,
+  injectMaterialPageSeoHtml,
+  type SitemapMaterialEntry,
+} from './server/materialPageSeo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1022,6 +1029,69 @@ async function startServer(): Promise<void> {
     if (req.query.download === '1') {
       res.setHeader('Content-Disposition', 'attachment; filename="jeegstudio-blogspot-theme.xml"');
     }
+    res.send(xml);
+  });
+
+  const toStudyMaterialFromServerRecord = (rec: ServerMaterialRecord): StudyMaterial => ({
+    id: rec.materialId,
+    slug: rec.slug || rec.materialId,
+    title: rec.title,
+    authorOrSource: `JEESTUDIO Verified (${rec.tag || 'Admin'})`,
+    materialType: rec.materialType,
+    subject: rec.subject,
+    examTrack: rec.examTrack,
+    editionOrYear: rec.dateUploaded || '2026 Release',
+    pageCount: rec.pageCount || 12,
+    fileSizeLabel: rec.fileSizeLabel || 'Verified PDF',
+    summary: rec.description,
+    topics: rec.highlights?.length ? rec.highlights : [rec.title],
+    filename: rec.filename || `${rec.slug || rec.materialId}.pdf`,
+    externalUrl: rec.externalUrl,
+    seoTitle: rec.seoTitle,
+    seoDescription: rec.seoDescription,
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: rec.title,
+        keyPoints: rec.highlights?.length ? rec.highlights : [rec.description],
+        formulas: [],
+      },
+    ],
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    const serverOrigin = resolvePublicServerOrigin(req);
+    const localItems = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
+    const localDeleted = new Set(readJsonFile<string[]>(DELETED_MATERIALS_FILE, []));
+    const supabaseCatalog = await supabaseStore.listMaterials();
+    const deletedSet = new Set([
+      ...localDeleted,
+      ...(supabaseCatalog?.deletedIds || []),
+    ]);
+
+    const entries: SitemapMaterialEntry[] = [];
+    const seenSlugs = new Set<string>();
+
+    for (const rec of [...(supabaseCatalog?.materials || []), ...localItems]) {
+      if (deletedSet.has(rec.materialId)) continue;
+      const slug = rec.slug || rec.materialId;
+      if (seenSlugs.has(slug)) continue;
+      seenSlugs.add(slug);
+      entries.push({
+        slug,
+        updatedAt: rec.updatedAtMs ? new Date(rec.updatedAtMs).toISOString().slice(0, 10) : undefined,
+      });
+    }
+
+    for (const item of JEE_MATERIALS) {
+      if (deletedSet.has(item.id) || seenSlugs.has(item.slug)) continue;
+      seenSlugs.add(item.slug);
+      entries.push({ slug: item.slug });
+    }
+
+    const xml = buildDynamicSitemapXml(serverOrigin, entries);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     res.send(xml);
   });
 
@@ -2924,6 +2994,43 @@ async function startServer(): Promise<void> {
         },
       }),
     );
+
+    const resolveSeoMaterialByParam = async (rawSlugOrId: string): Promise<StudyMaterial | null> => {
+      const cleaned = decodeURIComponent(String(rawSlugOrId || '')).trim();
+      if (!cleaned) return null;
+
+      const localItems = readJsonFile<ServerMaterialRecord[]>(MATERIALS_FILE, []);
+      const localHit = localItems.find((m) => m.slug === cleaned || m.materialId === cleaned);
+      if (localHit) return toStudyMaterialFromServerRecord(localHit);
+
+      const builtInHit = JEE_MATERIALS.find((m) => m.slug === cleaned || m.id === cleaned);
+      if (builtInHit) return builtInHit;
+
+      const supabaseCatalog = await supabaseStore.listMaterials();
+      const sbHit = supabaseCatalog?.materials.find(
+        (m) => m.slug === cleaned || m.materialId === cleaned,
+      );
+      return sbHit ? toStudyMaterialFromServerRecord(sbHit) : null;
+    };
+
+    app.get(['/materials/:slug', '/download/:slug'], async (req, res) => {
+      const indexPath = path.resolve(distDir, 'index.html');
+      try {
+        const html = fs.readFileSync(indexPath, 'utf8');
+        const material = await resolveSeoMaterialByParam(String(req.params.slug || ''));
+        res.setHeader('Cache-Control', 'no-cache');
+        if (!material) {
+          res.send(html);
+          return;
+        }
+        const serverOrigin = resolvePublicServerOrigin(req);
+        res.send(injectMaterialPageSeoHtml(html, serverOrigin, material));
+      } catch {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(indexPath);
+      }
+    });
+
     app.get('*', (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.resolve(distDir, 'index.html'));

@@ -9,6 +9,7 @@ import { HeroSection } from './components/HeroSection';
 import { InsightsSection } from './components/InsightsSection';
 import { MaterialLibrarySection } from './components/MaterialLibrarySection';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { PreviousYearPapersSection } from './components/PreviousYearPapersSection';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CatalogProvider, useCatalog } from './context/CatalogContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -119,10 +120,15 @@ function resolveRouteFromLocation(
     }
     return { route: 'signup', material, requestedSlug };
   }
-  if (view === 'download') {
+  if (view === 'download' || view === 'material') {
     const slug = params.get('material') || '';
     const material = finder(slug);
     return { route: 'download', material, requestedSlug: slug || undefined };
+  }
+  if (normalized.startsWith('/materials/')) {
+    const slug = decodeURIComponent(normalized.slice('/materials/'.length));
+    const material = finder(slug);
+    return { route: 'download', material, requestedSlug: slug };
   }
   if (normalized.startsWith('/download/')) {
     const slug = decodeURIComponent(normalized.slice('/download/'.length));
@@ -335,9 +341,14 @@ function StudioShell() {
       setJustSignedUpDownload(fromSignup);
 
       const nextUrl = isBlogspotRuntimeHost()
-        ? buildRouteUrl('/', 'download', { material: material.slug })
-        : `/download/${encodeURIComponent(material.slug)}`;
-      window.history.pushState({}, '', nextUrl);
+        ? buildRouteUrl('/', 'material', { material: material.slug })
+        : `/materials/${encodeURIComponent(material.slug)}`;
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (currentFull === nextUrl) {
+        window.history.replaceState({}, '', nextUrl);
+      } else {
+        window.history.pushState({}, '', nextUrl);
+      }
       updateDownloadPageSeoContext(material);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       trackGa4Event('page_view', {
@@ -350,13 +361,10 @@ function StudioShell() {
 
   const openMaterialAccessFlow = useCallback(
     (material: StudyMaterial) => {
-      if (!isAccountComplete) {
-        openSignInModal({ type: 'download', material });
-        return;
-      }
+      setPendingMaterialFromRoute(material);
       navigateToDownloadPage(material, false);
     },
-    [isAccountComplete, navigateToDownloadPage, openSignInModal],
+    [navigateToDownloadPage, setPendingMaterialFromRoute],
   );
 
   const navigateToHome = useCallback((sectionId?: string) => {
@@ -390,7 +398,7 @@ function StudioShell() {
     setSelectedType('Previous Year Papers');
     setSelectedSubject('All');
     setSearchQuery('');
-    navigateToHome('library');
+    navigateToHome('pyq-archive');
   }, [navigateToHome]);
 
   const jumpToMaterialCard = useCallback((material: StudyMaterial) => {
@@ -640,6 +648,16 @@ function StudioShell() {
               onQuickSelectSubject={setSelectedSubject}
               onOpenElectrostaticsGuide={navigateToElectrostatics}
             />
+            <FormulaAndPyqSpotlight
+              onOpenDownloadPage={openMaterialAccessFlow}
+              onOpenGuideRoute={(route) => {
+                if (route === ELECTROSTATICS_ROUTE) {
+                  navigateToElectrostatics();
+                }
+              }}
+              onJumpToMaterial={jumpToMaterialCard}
+            />
+            <PreviousYearPapersSection onOpenDownloadPage={openMaterialAccessFlow} />
             <MaterialLibrarySection
               selectedType={selectedType}
               onSelectType={setSelectedType}
@@ -654,7 +672,6 @@ function StudioShell() {
               }}
               onOpenDownloadPage={openMaterialAccessFlow}
             />
-            <FormulaAndPyqSpotlight onJumpToMaterial={jumpToMaterialCard} />
             <InsightsSection />
             <FaqSection onJumpToMaterial={jumpToMaterialCard} />
             <FaqAndRequestSection />

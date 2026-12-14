@@ -17,9 +17,29 @@ let cachedClient: SupabaseClient | null = null;
 let cachedConfigKey = '';
 let pendingInitPromise: Promise<SupabaseClient | null> | null = null;
 
+function normalizeClientSupabaseUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed || /MY_SUPABASE_URL|YOUR_SUPABASE_URL/i.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+function normalizeClientSupabaseKey(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /MY_SUPABASE_|YOUR_SUPABASE_/i.test(trimmed)) return '';
+  return trimmed;
+}
+
 function readSyncPublicConfig(): PublicSupabaseRuntimeConfig {
-  const envUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const envAnon = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const envUrl = normalizeClientSupabaseUrl(import.meta.env.VITE_SUPABASE_URL);
+  const envAnon = normalizeClientSupabaseKey(import.meta.env.VITE_SUPABASE_ANON_KEY);
   if (envUrl && envAnon) {
     return {
       supabaseUrl: envUrl,
@@ -30,10 +50,12 @@ function readSyncPublicConfig(): PublicSupabaseRuntimeConfig {
 
   if (typeof window !== 'undefined' && window.__JEESTUDIO_PUBLIC_CONFIG__) {
     const winCfg = window.__JEESTUDIO_PUBLIC_CONFIG__;
-    if (winCfg.supabaseUrl && winCfg.supabaseAnonKey) {
+    const winUrl = normalizeClientSupabaseUrl(winCfg.supabaseUrl);
+    const winAnon = normalizeClientSupabaseKey(winCfg.supabaseAnonKey);
+    if (winUrl && winAnon) {
       return {
-        supabaseUrl: winCfg.supabaseUrl.trim().replace(/\/+$/, ''),
-        supabaseAnonKey: winCfg.supabaseAnonKey.trim(),
+        supabaseUrl: winUrl,
+        supabaseAnonKey: winAnon,
         supabaseConfigured: true,
       };
     }

@@ -29,7 +29,7 @@ function applyThemeToDom(mode: ThemeMode): void {
 }
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === 'light' || saved === 'dark') {
@@ -38,7 +38,7 @@ function getInitialTheme(): ThemeMode {
   } catch {
     // Ignore storage read error
   }
-  return 'dark';
+  return 'light';
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

@@ -39,6 +39,9 @@ export interface StudyMaterial {
   examTrack: ExamTrack;
   tag?: string;
   editionOrYear: string;
+  pyqYear?: number;
+  pyqSession?: 'January' | 'April' | 'Advanced';
+  pyqShiftOrder?: number;
   pageCount: number;
   fileSizeLabel: string;
   summary: string;

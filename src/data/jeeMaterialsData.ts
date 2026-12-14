@@ -4,8 +4,8 @@ export const HERO_STUDY_IMAGE = '/src/assets/images/hero_orange_study_hub_179707
 export const FORMULA_CARDS_IMAGE = '/src/assets/images/formula_cards_showcase_1797074527905.jpg';
 
 export const LIBRARY_STATS = [
-  { label: 'Verified Study PDFs', value: '13 Packs', detail: 'Books, PYQs, Mocks, Notes & Formulas' },
-  { label: 'PYQ Archive Span', value: '2019–2026', detail: 'Shift-wise Main & Advanced solutions' },
+  { label: 'Verified Study PDFs', value: '28 Packs', detail: 'Books, 2024–2026 PYQs, Mocks & Notes' },
+  { label: 'PYQ Archive Span', value: '2024–2026', detail: 'Year-wise Jan & Apr shifts (Main + Adv)' },
   { label: 'Subject Coverage', value: 'PCM Full', detail: 'Physics, Chemistry & Mathematics' },
   { label: 'Student Locker', value: 'Instant PDF', detail: 'Direct download + cloud bookmarks' },
 ];
@@ -197,29 +197,33 @@ export const JEE_MATERIALS: StudyMaterial[] = [
       },
     ],
   },
+  // ---------------- 2026 PREVIOUS YEAR PAPERS (JANUARY FIRST, THEN APRIL) ----------------
   {
     id: 'pyq-jee-main-2026-jan',
     slug: 'jee-main-2026-january-shift-solved-pyq-pdf',
-    title: 'JEE Main 2026 January Session — All Shift Solved Papers (Physics, Chem, Maths)',
+    title: 'JEE Main 2026 January Session Shift 1 — Morning Solved Paper (PCM)',
     authorOrSource: 'NTA Official Memory & Key Verified',
     materialType: 'Previous Year Papers',
-    subject: 'Physics',
+    subject: 'All',
     examTrack: 'JEE Main',
-    editionOrYear: 'Jan 2026 Shifts 1 & 2',
-    pageCount: 84,
-    fileSizeLabel: '2.9 MB',
+    editionOrYear: 'Jan 2026 · Shift 1',
+    pyqYear: 2026,
+    pyqSession: 'January',
+    pyqShiftOrder: 1,
+    pageCount: 48,
+    fileSizeLabel: '2.1 MB',
     summary:
-      'Shift-wise compilation of JEE Main 2026 Physics, Chemistry, and Mathematics questions with NTA final answer keys and rapid 90-second solving strategies.',
+      'Complete 2026 January Session Shift 1 (Morning) paper across Physics, Chemistry, and Mathematics with official NTA answer keys, integer solutions, and topic weightage breakdown.',
     topics: [
-      '22–29 Jan 2026 Morning & Evening Shift Papers',
-      'Integer-Type Numerical Value Questions Solved',
-      'Topic Weightage Distribution Chart',
+      '2026 Jan Session · Shift 1 Morning (75 Qs)',
+      'Modern Physics, Electrostatics & Rotational Mechanics PYQs',
+      'Coordination Chemistry & GOC Direct Key Check',
     ],
-    filename: 'jeestudio-jee-main-2026-jan-pyq.pdf',
+    filename: 'jeestudio-jee-main-2026-jan-shift1-pyq.pdf',
     previewPages: [
       {
         pageNumber: 1,
-        heading: 'JEE Main 2026 Shift 1 — Modern Physics & Electrostatics PYQs',
+        heading: 'JEE Main 2026 Jan Shift 1 — Modern Physics & Electrostatics PYQs',
         keyPoints: [
           'Average difficulty: Moderate in Physics & Chemistry, lengthy algebraic steps in Mathematics.',
           'Modern Physics (de Broglie, Bohr model, Nuclear binding energy) accounted for 3 direct questions per shift.',
@@ -238,6 +242,266 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     ],
   },
   {
+    id: 'pyq-jee-main-2026-jan-s2',
+    slug: 'jee-main-2026-january-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2026 January Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Memory & Key Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Jan 2026 · Shift 2',
+    pyqYear: 2026,
+    pyqSession: 'January',
+    pyqShiftOrder: 2,
+    pageCount: 46,
+    fileSizeLabel: '2.0 MB',
+    summary:
+      'Solved 2026 January Session Shift 2 (Evening) paper with numerical value step-by-step derivations, Chemistry NCERT citations, and Calculus speed methods.',
+    topics: [
+      '2026 Jan Session · Shift 2 Evening (75 Qs)',
+      'Current Electricity, Ray Optics & Thermodynamics Numericals',
+      'Definite Integration & Matrices Shift 2 Drills',
+    ],
+    filename: 'jeestudio-jee-main-2026-jan-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2026 Jan Shift 2 — Circuits & Definite Integrals',
+        keyPoints: [
+          'Kirchhoff symmetry and Wheatstone bridge reductions appeared twice in Physics Section B.',
+          'Vector scalar triple product and shortest skew distance carried 2 high-scoring Maths questions.',
+        ],
+        formulas: [
+          'R_eq = (R1 * R2) / (R1 + R2)',
+          'integral_{-a}^{a} f(x) dx = 2 * integral_0^a f(x) dx  (even)',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2026-apr-s1',
+    slug: 'jee-main-2026-april-shift-1-solved-pyq-pdf',
+    title: 'JEE Main 2026 April Session Shift 1 — Morning Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Memory & Key Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2026 · Shift 1',
+    pyqYear: 2026,
+    pyqSession: 'April',
+    pyqShiftOrder: 1,
+    pageCount: 48,
+    fileSizeLabel: '2.2 MB',
+    summary:
+      'Complete 2026 April Session Shift 1 solved paper highlighting difficulty drift vs January session, Electrochemistry numericals, and Conic Sections tangents.',
+    topics: [
+      '2026 Apr Session · Shift 1 Morning (75 Qs)',
+      'EMI, AC Resonance & Semiconductor Logic Gates',
+      'p-Block, d-Block & Aldol Reaction Mechanisms',
+    ],
+    filename: 'jeestudio-jee-main-2026-apr-shift1-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2026 Apr Shift 1 — Alternating Current & Equilibrium',
+        keyPoints: [
+          'April shifts increased conceptual pairing across Electrochemistry and Chemical Kinetics.',
+          'Series LCR quality factor Q = (1/R)sqrt(L/C) tested directly in Physics MCQ.',
+        ],
+        formulas: [
+          'P_avg = V_rms * I_rms * cos(phi)',
+          'k = A * exp(-Ea / (R * T))',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2026-apr-s2',
+    slug: 'jee-main-2026-april-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2026 April Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Memory & Key Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2026 · Shift 2',
+    pyqYear: 2026,
+    pyqSession: 'April',
+    pyqShiftOrder: 2,
+    pageCount: 46,
+    fileSizeLabel: '2.0 MB',
+    summary:
+      'Solved 2026 April Session Shift 2 archive covering Physics error analysis, Physical Chemistry thermodynamics cycles, and Probability Bayes theorem stems.',
+    topics: [
+      '2026 Apr Session · Shift 2 Evening (75 Qs)',
+      'Gravitation, Fluid Mechanics & Wave Optics',
+      'Complex Numbers, Differential Equations & Probability',
+    ],
+    filename: 'jeestudio-jee-main-2026-apr-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2026 Apr Shift 2 — Fluids & Probability Highlights',
+        keyPoints: [
+          'Torricelli efflux velocity and Bernoulli pressure difference problems featured clean integer answers.',
+          'Conditional probability trees saved over 2 minutes compared to brute-force combinatorics.',
+        ],
+        formulas: [
+          'v_efflux = sqrt(2 * g * h)',
+          'P(A|B) = P(A ∩ B) / P(B)',
+        ],
+      },
+    ],
+  },
+  // ---------------- 2025 PREVIOUS YEAR PAPERS (JANUARY FIRST, THEN APRIL, THEN ADV) ----------------
+  {
+    id: 'pyq-jee-main-2025-jan-s1',
+    slug: 'jee-main-2025-january-shift-1-solved-pyq-pdf',
+    title: 'JEE Main 2025 January Session Shift 1 — Morning Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Archive Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Jan 2025 · Shift 1',
+    pyqYear: 2025,
+    pyqSession: 'January',
+    pyqShiftOrder: 1,
+    pageCount: 44,
+    fileSizeLabel: '1.9 MB',
+    summary:
+      'Official 2025 January Session Shift 1 solved PYQ paper featuring Mechanics constraint equations, Chemical Bonding hybridization tables, and Matrices.',
+    topics: [
+      '2025 Jan Session · Shift 1 Morning (75 Qs)',
+      'Rotational Inertia, Capacitor Networks & Bohr Spectra',
+      'Biomolecules, Haloalkanes & Coordinate Geometry',
+    ],
+    filename: 'jeestudio-jee-main-2025-jan-shift1-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2025 Jan Shift 1 — Capacitors & Chemical Bonding',
+        keyPoints: [
+          'Dielectric slab insertion at constant battery voltage vs isolated charge tested in Shift 1.',
+          'MOT bond order of NO+, CO, and O2- appeared in Section A Chemistry.',
+        ],
+        formulas: [
+          'C_k = (K * epsilon_0 * A) / d',
+          'E = -(dV / dr)',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2025-jan-s2',
+    slug: 'jee-main-2025-january-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2025 January Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Archive Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Jan 2025 · Shift 2',
+    pyqYear: 2025,
+    pyqSession: 'January',
+    pyqShiftOrder: 2,
+    pageCount: 44,
+    fileSizeLabel: '1.9 MB',
+    summary:
+      '2025 January Session Shift 2 solved paper with step-by-step solutions for Magnetism, Solutions Colligative Properties, and Differential Calculus.',
+    topics: [
+      '2025 Jan Session · Shift 2 Evening (75 Qs)',
+      'Biot-Savart Law, Solenoid Flux & Lorentz Force',
+      'Van’t Hoff Factor, Raoult’s Law & Continuity',
+    ],
+    filename: 'jeestudio-jee-main-2025-jan-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2025 Jan Shift 2 — Magnetism & Solutions',
+        keyPoints: [
+          'Helical path pitch p = v_parallel * (2*pi*m)/(q*B) tested with exact numerical values.',
+          'Abnormal molar mass calculation via Van’t Hoff association degree alpha.',
+        ],
+        formulas: [
+          'R = (m * v_perp) / (q * B)',
+          'Delta T_f = i * K_f * m',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2025-apr-s1',
+    slug: 'jee-main-2025-april-shift-1-solved-pyq-pdf',
+    title: 'JEE Main 2025 April Session Shift 1 — Morning Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Archive Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2025 · Shift 1',
+    pyqYear: 2025,
+    pyqSession: 'April',
+    pyqShiftOrder: 1,
+    pageCount: 46,
+    fileSizeLabel: '2.0 MB',
+    summary:
+      'Solved 2025 April Session Shift 1 paper with complete explanations for KTG, Ionic Equilibrium buffer pH, and 3D Line-Plane projections.',
+    topics: [
+      '2025 Apr Session · Shift 1 Morning (75 Qs)',
+      'Carnot Cycle, RMS Speed & Thermal Conduction',
+      'Salt Hydrolysis, Ksp Solubility & 3D Geometry',
+    ],
+    filename: 'jeestudio-jee-main-2025-apr-shift1-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2025 Apr Shift 1 — Thermodynamics & Ksp',
+        keyPoints: [
+          'Molar heat capacity of polytropic processes C = Cv + R/(1 - x) resolved cleanly in 2 lines.',
+          'Common ion effect suppressed AgCl solubility predictably.',
+        ],
+        formulas: [
+          'eta = 1 - T_sink / T_source',
+          'v_rms = sqrt(3 * R * T / M)',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2025-apr-s2',
+    slug: 'jee-main-2025-april-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2025 April Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Archive Verified',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2025 · Shift 2',
+    pyqYear: 2025,
+    pyqSession: 'April',
+    pyqShiftOrder: 2,
+    pageCount: 46,
+    fileSizeLabel: '2.0 MB',
+    summary:
+      'Solved 2025 April Session Shift 2 PDF with Young’s Double Slit fringe shift derivations, Amines basicity order, and Binomial Theorem remainder tricks.',
+    topics: [
+      '2025 Apr Session · Shift 2 Evening (75 Qs)',
+      'YDSE Fringe Width, Brewster Angle & Polarisation',
+      'Binomial Remainders, Sequences & Amines',
+    ],
+    filename: 'jeestudio-jee-main-2025-apr-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2025 Apr Shift 2 — Wave Optics & Sequences',
+        keyPoints: [
+          'Thin glass plate insertion shifts central maxima by (mu - 1)*t*D/d without changing fringe width.',
+          'AGP summation and telescoping series featured directly in Section B.',
+        ],
+        formulas: [
+          'beta = (lambda * D) / d',
+          'tan(i_p) = mu',
+        ],
+      },
+    ],
+  },
+  {
     id: 'pyq-jee-advanced-2025',
     slug: 'jee-advanced-2025-paper-1-paper-2-solved',
     title: 'JEE Advanced 2025 Paper 1 & Paper 2 — Official Solved Archive',
@@ -245,7 +509,10 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     materialType: 'Previous Year Papers',
     subject: 'Mathematics',
     examTrack: 'JEE Advanced',
-    editionOrYear: '2025 Paper 1 & 2',
+    editionOrYear: '2025 · Adv Paper 1 & 2',
+    pyqYear: 2025,
+    pyqSession: 'Advanced',
+    pyqShiftOrder: 1,
     pageCount: 72,
     fileSizeLabel: '2.7 MB',
     summary:
@@ -277,6 +544,193 @@ export const JEE_MATERIALS: StudyMaterial[] = [
       },
     ],
   },
+  // ---------------- 2024 PREVIOUS YEAR PAPERS (JANUARY FIRST, THEN APRIL, THEN ADV) ----------------
+  {
+    id: 'pyq-jee-main-2024-jan-s1',
+    slug: 'jee-main-2024-january-shift-1-solved-pyq-pdf',
+    title: 'JEE Main 2024 January Session Shift 1 — Morning Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Final Key Archive',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Jan 2024 · Shift 1',
+    pyqYear: 2024,
+    pyqSession: 'January',
+    pyqShiftOrder: 1,
+    pageCount: 42,
+    fileSizeLabel: '1.8 MB',
+    summary:
+      '2024 January Session Shift 1 (27 Jan–1 Feb) verified compilation featuring Kinematics graphs, Coordination isomers, and Quadratic Equations.',
+    topics: [
+      '2024 Jan Session · Shift 1 Morning (75 Qs)',
+      'Projectile Motion, Work-Power & EM Waves',
+      'Atomic Structure, Periodic Trends & Parabola',
+    ],
+    filename: 'jeestudio-jee-main-2024-jan-shift1-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2024 Jan Shift 1 — EM Waves & Coordination',
+        keyPoints: [
+          'EM wave relation E0/B0 = c and Poynting direction E x B appeared in Shift 1.',
+          'Optical isomerism in [M(en)3]n+ octahedral complexes asked directly from NCERT.',
+        ],
+        formulas: [
+          'c = E_0 / B_0 = 1 / sqrt(mu_0 * epsilon_0)',
+          'u_avg = (1/2) * epsilon_0 * E_0^2',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2024-jan-s2',
+    slug: 'jee-main-2024-january-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2024 January Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Final Key Archive',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Jan 2024 · Shift 2',
+    pyqYear: 2024,
+    pyqSession: 'January',
+    pyqShiftOrder: 2,
+    pageCount: 42,
+    fileSizeLabel: '1.8 MB',
+    summary:
+      '2024 January Session Shift 2 solved paper across Physics, Chemistry, and Mathematics with detailed solutions for Semiconductors, Alcohols-Phenols-Ethers, and Area Under Curves.',
+    topics: [
+      '2024 Jan Session · Shift 2 Evening (75 Qs)',
+      'Zener Diode Regulator, Vernier Caliper & SHM',
+      'Reimer-Tiemann, Williamson Synthesis & Area Bounded',
+    ],
+    filename: 'jeestudio-jee-main-2024-jan-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2024 Jan Shift 2 — Zener Diode & SHM',
+        keyPoints: [
+          'Zener current I_z = I_total - I_load must remain non-negative for voltage regulation.',
+          'Kinetic vs potential energy equality in SHM happens at x = +/- A/sqrt(2).',
+        ],
+        formulas: [
+          'V_Z = I_L * R_L',
+          'PE_SHM = (1/2) * m * omega^2 * x^2',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2024-apr-s1',
+    slug: 'jee-main-2024-april-shift-1-solved-pyq-pdf',
+    title: 'JEE Main 2024 April Session Shift 1 — Morning Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Final Key Archive',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2024 · Shift 1',
+    pyqYear: 2024,
+    pyqSession: 'April',
+    pyqShiftOrder: 1,
+    pageCount: 44,
+    fileSizeLabel: '1.9 MB',
+    summary:
+      '2024 April Session Shift 1 (4–9 April) solved paper with Nernst Equation EMF drills, Doppler-free Wave Mechanics, and Determinants Cramer’s rule checks.',
+    topics: [
+      '2024 Apr Session · Shift 1 Morning (75 Qs)',
+      'Standing Waves, Organ Pipes & Photoelectric Effect',
+      'Electrochemistry, d & f Block & Cramer’s Rule',
+    ],
+    filename: 'jeestudio-jee-main-2024-apr-shift1-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2024 Apr Shift 1 — Organ Pipes & Determinants',
+        keyPoints: [
+          'Closed organ pipe supports only odd harmonics f = (2n+1)v / (4L).',
+          'Non-trivial homogeneous system requires det(A) = 0 cleanly verified in Section A.',
+        ],
+        formulas: [
+          'f_closed = (2n - 1) * v / (4 * L)',
+          'E = E0 - (0.0591 / n) * log10(Q)',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-main-2024-apr-s2',
+    slug: 'jee-main-2024-april-shift-2-solved-pyq-pdf',
+    title: 'JEE Main 2024 April Session Shift 2 — Evening Solved Paper (PCM)',
+    authorOrSource: 'NTA Official Final Key Archive',
+    materialType: 'Previous Year Papers',
+    subject: 'All',
+    examTrack: 'JEE Main',
+    editionOrYear: 'Apr 2024 · Shift 2',
+    pyqYear: 2024,
+    pyqSession: 'April',
+    pyqShiftOrder: 2,
+    pageCount: 44,
+    fileSizeLabel: '1.9 MB',
+    summary:
+      '2024 April Session Shift 2 solved PYQ PDF including Nuclear Binding Energy Q-value problems, Carboxylic Acid derivatives, and Statistics variance shortcuts.',
+    topics: [
+      '2024 Apr Session · Shift 2 Evening (75 Qs)',
+      'Nuclear Fission Q-Value, Viscosity & Calorimetry',
+      'Variance, Standard Deviation & Ellipse Tangents',
+    ],
+    filename: 'jeestudio-jee-main-2024-apr-shift2-pyq.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Main 2024 Apr Shift 2 — Nuclear Q-Value & Statistics',
+        keyPoints: [
+          'Q-value equals BE(products) - BE(reactants) when binding energies are given per nucleon.',
+          'Variance scales by a^2 under y = a*x + b linear data transformation.',
+        ],
+        formulas: [
+          'Var(a*x + b) = a^2 * Var(x)',
+          'Q = [m_reactants - m_products] * 931.5 MeV',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyq-jee-advanced-2024',
+    slug: 'jee-advanced-2024-paper-1-paper-2-solved',
+    title: 'JEE Advanced 2024 Paper 1 & Paper 2 — Official Solved Archive',
+    authorOrSource: 'IIT Madras Organizing Institute Archive',
+    materialType: 'Previous Year Papers',
+    subject: 'Physics',
+    examTrack: 'JEE Advanced',
+    editionOrYear: '2024 · Adv Paper 1 & 2',
+    pyqYear: 2024,
+    pyqSession: 'Advanced',
+    pyqShiftOrder: 1,
+    pageCount: 70,
+    fileSizeLabel: '2.6 MB',
+    summary:
+      'Official IIT Madras JEE Advanced 2024 Paper 1 & Paper 2 solutions spanning Rigid Body collision, Surface Tension capillarity, Electrochemistry, and 3D Integration.',
+    topics: [
+      'IIT Madras Official Paper 1 & 2 Solutions',
+      'Rigid Body Impulse, Electrostatics & Optics Stems',
+      'Negative & Partial Marking Strategy Audit',
+    ],
+    filename: 'jeestudio-jee-advanced-2024-solved.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'JEE Advanced 2024 — Rigid Body & Surface Tension',
+        keyPoints: [
+          'Angular impulse equals change in angular momentum about fixed hinge points.',
+          'Excess pressure inside spherical soap bubble equals 4T/R across two interfaces.',
+        ],
+        formulas: [
+          'h = (2 * T * cos(theta)) / (rho * g * r)',
+          'J_ang = r x J_lin = Delta L',
+        ],
+      },
+    ],
+  },
+  // ---------------- SAMPLE PAPERS ----------------
   {
     id: 'sample-nta-mock-bundle',
     slug: 'nta-pattern-full-syllabus-sample-papers-2026',
@@ -357,6 +811,7 @@ export const JEE_MATERIALS: StudyMaterial[] = [
       },
     ],
   },
+  // ---------------- SUBJECT-WISE JEE NOTES (2 PACKS EACH FOR PHYSICS, CHEMISTRY, MATHS) ----------------
   {
     id: 'notes-electrostatics-class-12-jee',
     slug: 'electrostatics-jee-notes',
@@ -402,6 +857,41 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     ],
   },
   {
+    id: 'notes-modern-physics-optics-jee',
+    slug: 'modern-physics-semiconductors-optics-jee-notes',
+    title: 'Modern Physics, Ray & Wave Optics & Semiconductors — High-Yield Notes',
+    authorOrSource: 'JEESTUDIO Physics Faculty',
+    materialType: 'Notes',
+    subject: 'Physics',
+    examTrack: 'Both',
+    editionOrYear: '2026 Master Notes',
+    pageCount: 46,
+    fileSizeLabel: '2.2 MB',
+    summary:
+      'High-scoring Class 12 Physics revision notes covering Photoelectric Effect, Bohr Model, Nuclear Binding Energy, Lens Combinations, YDSE Fringe Shifts, and Logic Gates.',
+    topics: [
+      'Photoelectric Graphs, Stopping Potential & de Broglie Wavelength',
+      'Bohr Radius, Hydrogen Spectral Series & X-Ray Cut-off',
+      'Silvered Lenses, Prism Deviation & YDSE Film Insertion',
+      'PN Junction, Zener Voltage Regulator & Boolean Gates',
+    ],
+    filename: 'jeestudio-modern-physics-optics-notes.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'Modern Physics & Optics High-Yield Summary',
+        keyPoints: [
+          'Stopping potential V_0 increases linearly with frequency nu and is independent of incident beam intensity.',
+          'Silvering the plane face of a plano-convex lens gives equivalent focal length f_eq = R / (2*(mu - 1)).',
+        ],
+        formulas: [
+          '1/lambda = R_H * Z^2 * (1/n1^2 - 1/n2^2)',
+          'lambda_min = (12400 eV·Å) / (e * V_acc)',
+        ],
+      },
+    ],
+  },
+  {
     id: 'notes-chemical-bonding-goc',
     slug: 'inorganic-chemical-bonding-mot-revision-notes',
     title: 'Chemical Bonding, VSEPR, MOT & Coordination Compounds — Master Notes',
@@ -409,7 +899,7 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     materialType: 'Notes',
     subject: 'Chemistry',
     examTrack: 'Both',
-    editionOrYear: 'High-Yield Notes',
+    editionOrYear: '2026 High-Yield Notes',
     pageCount: 44,
     fileSizeLabel: '1.8 MB',
     summary:
@@ -443,6 +933,41 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     ],
   },
   {
+    id: 'notes-organic-goc-hydrocarbons-carbonyl',
+    slug: 'organic-chemistry-goc-carbonyl-mechanisms-notes',
+    title: 'GOC, Hydrocarbons, Aldol & Name Reactions — Complete Organic Notes',
+    authorOrSource: 'JEESTUDIO Chemistry Faculty',
+    materialType: 'Notes',
+    subject: 'Chemistry',
+    examTrack: 'Both',
+    editionOrYear: '2026 NCERT + Adv Notes',
+    pageCount: 54,
+    fileSizeLabel: '2.4 MB',
+    summary:
+      'Reaction-map revision notes for General Organic Chemistry (pKa/pKb order, aromaticity), Ozonolysis, Grignard, Aldol/Cannizzaro, and Diazonium coupling.',
+    topics: [
+      'Carbocation & Carbanion Stability + Ortho Effect',
+      'Alkene Addition, Markovnikov, Hydroboration & Ozonolysis',
+      'Aldol, Cross-Aldol, Cannizzaro & Haloform Mechanisms',
+      'Aniline Diazotisation & Biomolecules Reducing Sugars',
+    ],
+    filename: 'jeestudio-organic-goc-mechanisms-notes.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'Organic Electron Flow & Named Reactions Map',
+        keyPoints: [
+          'Ortho-substituted benzoic acids are stronger acids than meta/para isomers due to steric inhibition of resonance (SIR).',
+          'Aldol requires alpha-hydrogen; aldehydes lacking alpha-H undergo Cannizzaro disproportionation with conc. NaOH.',
+        ],
+        formulas: [
+          'Acidity Order: R-SO3H > R-COOH > H2CO3 > Ph-OH > H2O > R-OH',
+          'Degree of Unsaturation (DU) = C + 1 - (H + X - N)/2',
+        ],
+      },
+    ],
+  },
+  {
     id: 'notes-conics-vectors-3d',
     slug: 'coordinate-geometry-vectors-3d-revision-notes',
     title: 'Conic Sections, Vectors & 3D Geometry — Complete Revision Notes',
@@ -450,7 +975,7 @@ export const JEE_MATERIALS: StudyMaterial[] = [
     materialType: 'Notes',
     subject: 'Mathematics',
     examTrack: 'Both',
-    editionOrYear: 'High-Yield Notes',
+    editionOrYear: '2026 High-Yield Notes',
     pageCount: 52,
     fileSizeLabel: '2.1 MB',
     summary:
@@ -473,6 +998,40 @@ export const JEE_MATERIALS: StudyMaterial[] = [
           'Parabola Tangent: y = m*x + a/m',
           'Ellipse Director Circle: x^2 + y^2 = a^2 + b^2',
           'Skew Distance d = |(a2 - a1) . (b1 x b2)| / |b1 x b2|',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'notes-calculus-matrices-probability-jee',
+    slug: 'calculus-matrices-probability-jee-notes',
+    title: 'Definite Integration, Matrices & Bayes Probability — Master Notes',
+    authorOrSource: 'JEESTUDIO Mathematics Faculty',
+    materialType: 'Notes',
+    subject: 'Mathematics',
+    examTrack: 'Both',
+    editionOrYear: '2026 High-Yield Notes',
+    pageCount: 48,
+    fileSizeLabel: '2.0 MB',
+    summary:
+      'Structured revision notes for Definite Integrals, Area under Curves, Cayley-Hamilton Theorem, Adjoint Identities, and Bayes Theorem.',
+    topics: [
+      'King’s & Queen’s Integration Rules + Walli’s Reduction',
+      'Adjoint Matrix Identities: |adj A| = |A|^(n-1)',
+      'Linear Differential Equations (Integrating Factor) & Bayes Rule',
+    ],
+    filename: 'jeestudio-calculus-matrices-probability-notes.pdf',
+    previewPages: [
+      {
+        pageNumber: 1,
+        heading: 'Matrices, Definite Integrals & Bayes Shortcuts',
+        keyPoints: [
+          'For any invertible n x n matrix A, adj(adj(A)) = |A|^(n-2) * A and |adj(A)| = |A|^(n-1).',
+          'In Leibniz differentiation under integral sign, differentiate both upper and lower limit terms cleanly.',
+        ],
+        formulas: [
+          'adj(A * B) = adj(B) * adj(A)',
+          'y * IF = integral(Q(x) * IF dx) + C',
         ],
       },
     ],
@@ -635,67 +1194,67 @@ export const CURATED_STUDY_POSTS: CmsPost[] = [
 
 export const JEE_FAQS: FaqItem[] = [
   {
-    question: 'Where can I download JEE Main 2026 January shift solved PYQ PDFs with answer keys?',
+    question: 'Where can I download JEE Main 2026, 2025, and 2024 January & April shift solved PYQ PDFs?',
     answer:
-      'You can download the complete JEE Main 2026 January Session All Shift Solved Papers PDF directly from the JEESTUDIO Study Library. The 84-page archive covers every 22–29 January Shift 1 and Shift 2 paper across Physics, Chemistry, and Mathematics with NTA-verified keys, numerical integer solutions, and topic weightage charts.',
+      'You can open and download every JEE Main 2026, 2025, and 2024 January and April session Shift 1 and Shift 2 solved paper directly from the JEESTUDIO Previous Year Papers archive. Papers are ordered year-wise (2026 to 2024) and shift-wise with January shifts listed first followed by April shifts, complete with NTA-verified keys and numerical solutions.',
     supportingDetail:
-      'Each shift question includes 90-second solving strategies and dimensional verification checks. Sign up once with Google or your student details to unlock instant PDF download and save the archive in My Account.',
+      'Each shift card opens a dedicated study material page showing syllabus highlights and shift topics on the left alongside instant sign-up and PDF unlock on the right.',
     category: 'PYQs & Papers',
-    keywords: ['JEE Main 2026 PYQ', 'January Shift Solved PDF', 'NTA Answer Key'],
+    keywords: ['JEE Main 2026 PYQ', 'January Shift Solved PDF', 'April Shift PYQ', '2024 2025 2026'],
   },
   {
-    question: 'Is JEE Advanced 2025 Paper 1 and Paper 2 solved PDF available on JEESTUDIO?',
+    question: 'Are JEE Advanced 2025 and 2024 Paper 1 and Paper 2 solved PDFs available on JEESTUDIO?',
     answer:
-      'Yes, JEESTUDIO provides the 72-page JEE Advanced 2025 Paper 1 and Paper 2 Official Solved Archive as a free downloadable PDF. It covers single-correct, multi-correct, matrix match, paragraph comprehension, and numerical stem formats across Physics, Chemistry, and Mathematics with complete step-by-step IIT organizing institute solutions.',
+      'Yes, JEESTUDIO provides both JEE Advanced 2025 and JEE Advanced 2024 Paper 1 and Paper 2 Official Solved Archives as free downloadable PDFs. Each archive covers single-correct, multi-correct, matrix match, paragraph comprehension, and numerical stem formats across Physics, Chemistry, and Mathematics.',
     supportingDetail:
-      'The PDF also includes official partial marking guidelines (+1 per correct option without negative errors) and boundary-case verification tips for multi-correct stems.',
+      'Each archive also includes official partial marking guidelines (+1 per correct option without negative errors) and boundary-case verification tips.',
     category: 'PYQs & Papers',
-    keywords: ['JEE Advanced 2025 Paper 1', 'Paper 2 Solutions', 'IIT PYQ Archive'],
+    keywords: ['JEE Advanced 2025 Paper 1', 'JEE Advanced 2024', 'IIT PYQ Archive'],
   },
   {
-    question: 'Which standard JEE Physics, Chemistry, and Maths books are available as PDFs?',
+    question: 'Which standard JEE Physics, Chemistry, and Maths books and subject-wise notes are available as PDFs?',
     answer:
-      'JEESTUDIO provides four core JEE reference book PDFs: H.C. Verma Concepts of Physics Vol. 1 and 2 (148 pages), I.E. Irodov Selected JEE Advanced Physics Workbook (96 pages), M.S. Chouhan Organic Chemistry Reaction Mechanisms Workbook (132 pages), and Cengage Differential and Integral Calculus Compendium (164 pages).',
+      'JEESTUDIO provides four core JEE reference book PDFs (H.C. Verma Vol. 1 & 2, I.E. Irodov Selected JEE Advanced Physics, M.S. Chouhan Organic Chemistry, and Cengage Calculus) plus six subject-wise JEE Notes packs spanning Physics (Electrostatics, Modern Physics & Optics), Chemistry (Chemical Bonding & GOC/Carbonyl), and Mathematics (Conics, Vectors & 3D, Calculus & Matrices).',
     supportingDetail:
-      'Every book pack filters out off-syllabus olympiad detours and pairs theory derivations with graded JEE Main and JEE Advanced exercise solutions.',
+      'Every book and notes pack filters out off-syllabus detours and pairs high-yield tables with solved JEE Main and JEE Advanced examples.',
     category: 'Books & Notes',
-    keywords: ['H.C. Verma PDF', 'Irodov JEE Advanced', 'M.S. Chouhan', 'Cengage Calculus'],
+    keywords: ['H.C. Verma PDF', 'Subject-Wise JEE Notes', 'Irodov', 'M.S. Chouhan', 'Cengage Calculus'],
   },
   {
-    question: 'How do I sign up and download JEE study PDFs on JEESTUDIO?',
+    question: 'How do I view material details, sign up, and download JEE study PDFs on JEESTUDIO?',
     answer:
-      'Click Sign In or Sign Up & Download on any study pack to register free using Continue with Google or by entering your name, email address, mobile number, class (11th, 12th, or 12th +), city, and password. After completing signup, JEESTUDIO returns you directly to your chosen material and triggers the PDF download.',
+      'Click any study pack card in the Notes section, Previous Year Papers archive, or Study Library to open its dedicated material page. You can read the complete chapter summary, topic list, and highlights on the left while signing up free via Google or student details right beside it on the right to unlock instant PDF download.',
     supportingDetail:
-      'Students who choose Continue with Google complete a quick phone number and password setup step before their first PDF download so their My Account library stays accessible across devices.',
+      'Once signed in, the right panel switches immediately to your verified Download PDF button and saves the material in your My Account locker.',
     category: 'Account & PDFs',
     keywords: ['Student Sign Up', 'Google Sign-In', 'My Account', 'Class 11 12 12+'],
   },
   {
-    question: 'Are JEESTUDIO Physics, Chemistry, and Maths formula cards updated for the 2026 NTA syllabus?',
+    question: 'Are JEESTUDIO Physics, Chemistry, and Maths notes & formula cards updated for the 2026 NTA syllabus?',
     answer:
-      'Yes, both the Physics Complete Formula Cards PDF (18 pages) and the Physical Chemistry and Mathematics Formula Cards PDF (22 pages) strictly follow the revised 2026 NTA JEE Main and JEE Advanced syllabus. Deleted subtopics are excluded so students focus exclusively on high-frequency tested formulas and dimensional constants.',
+      'Yes, all six subject-wise JEE Notes packs and both Formula Card PDFs strictly follow the revised 2026 NTA JEE Main and JEE Advanced syllabus. Deleted subtopics are excluded so students focus exclusively on high-frequency tested formulas, derivations, and exceptions.',
     supportingDetail:
-      'Designed as compact printable A4 sheets, these formula cards pair well with our interactive 5-minute flashcard deck for morning and last-15-day revision.',
+      'Designed as crisp revision sheets, the subject-wise notes cards pair directly with shift-wise PYQs for morning and last-15-day revision.',
     category: 'Exam Syllabus',
-    keywords: ['2026 NTA Syllabus', 'Physics Formula Cards', 'Maths Revision Sheets'],
+    keywords: ['2026 NTA Syllabus', 'Subject-Wise Notes', 'Physics Formula Cards'],
   },
   {
     question: 'Does JEESTUDIO organize material separately for Class 11th, Class 12th, and 12th+ droppers?',
     answer:
-      'Yes, JEESTUDIO supports Class 11th, Class 12th, and 12th+ dropper aspirants with class-tagged accounts and chapter-level filtering. Class 11 students can start with Mechanics, Chemical Bonding, and Calculus books, while Class 12 and 12th+ droppers can drill full-syllabus NTA mock sample papers and 2019–2026 PYQs.',
+      'Yes, JEESTUDIO supports Class 11th, Class 12th, and 12th+ dropper aspirants with class-tagged accounts and chapter-level filtering. Class 11 students can start with Mechanics, Chemical Bonding, and Calculus books, while Class 12 and 12th+ droppers can drill full-syllabus NTA mock sample papers and 2024–2026 PYQs.',
     supportingDetail:
-      'All downloaded PDFs and pinned chapters remain saved inside My Account, letting repeaters track which mock papers and formula sheets they have already revised.',
+      'All downloaded PDFs and pinned chapters remain saved inside My Account across mobile and desktop.',
     category: 'Exam Syllabus',
     keywords: ['Class 11th JEE', 'Class 12th JEE', '12th+ Dropper Batch'],
   },
   {
     question: 'What is included in the NTA Pattern Sample Papers and High-Yield Notes PDFs?',
     answer:
-      'Our sample paper bundles include five timed 300-mark JEE Main full-syllabus tests (110 pages) and two JEE Advanced Paper 1 & 2 rank-booster mocks (68 pages). High-yield notes cover Chemical Bonding, VSEPR, MOT, Coordination Compounds (44 pages), and Conic Sections, Vectors, and 3D Geometry (52 pages).',
+      'Our sample paper bundles include five timed 300-mark JEE Main full-syllabus tests (110 pages) and two JEE Advanced Paper 1 & 2 rank-booster mocks (68 pages). Subject-wise Notes cover Electrostatics, Modern Physics & Optics, Chemical Bonding & MOT, Organic GOC & Name Reactions, Conic Sections & 3D, and Definite Integration & Matrices.',
     supportingDetail:
-      'Each mock test includes time-allocation targets (45 minutes for Chemistry, 55 for Physics, 80 for Mathematics) and NCERT assertion-reasoning verification keys.',
+      'Each mock test includes time-allocation targets (45 minutes for Chemistry, 55 for Physics, 80 for Mathematics) and NCERT assertion-reasoning keys.',
     category: 'Books & Notes',
-    keywords: ['NTA Sample Papers', 'JEE Advanced Mock PDF', 'High-Yield Notes'],
+    keywords: ['NTA Sample Papers', 'JEE Advanced Mock PDF', 'Subject-Wise Notes'],
   },
   {
     question: 'How can students request a missing JEE book edition, chapter note, or PYQ shift PDF?',
@@ -718,7 +1277,7 @@ export const FORMAT_COMPARISON_ROWS = [
   },
   {
     format: 'Previous Year Papers (PYQs)',
-    examples: 'JEE Main Jan 2026 Shifts 1–2, JEE Adv 2025 Paper 1 & 2',
+    examples: '2026, 2025 & 2024 Jan & Apr Shifts + JEE Adv Papers',
     examTrack: 'Shift-Wise Main & Adv',
     bestFor: 'Exam-pattern calibration & weightage analysis',
     idealStage: 'After each chapter & final 60 days',
@@ -731,11 +1290,11 @@ export const FORMAT_COMPARISON_ROWS = [
     idealStage: 'Weekly timed mock practice',
   },
   {
-    format: 'Notes',
-    examples: 'Chemical Bonding & MOT, Conics, Vectors & 3D Notes',
+    format: 'Subject-Wise Notes',
+    examples: 'Electrostatics, Modern Physics, Bonding, GOC, Conics, Calculus',
     examTrack: 'Both Tracks',
-    bestFor: 'Exception tables, reaction maps & tangent shortcuts',
-    idealStage: 'Mid-week chapter consolidation',
+    bestFor: 'Derivations, exception tables & chapter shortcuts',
+    idealStage: 'Weekly subject-wise revision',
   },
   {
     format: 'Formula Cards',
@@ -747,20 +1306,20 @@ export const FORMAT_COMPARISON_ROWS = [
 ];
 
 export const DOWNLOAD_STEPS = [
-  'Search or filter the JEESTUDIO Study Library by subject (Physics, Chemistry, Mathematics), format (Books, PYQs, Sample Papers, Notes, Formula Cards), or exam track.',
-  'Click Sign Up & Download on the study pack card you want to access.',
-  'Register free via Continue with Google (plus quick phone number and password setup) or submit your name, email, mobile number, class (11th, 12th, or 12th +), city, and password.',
-  'Return automatically to the exact material card where you left off—your verified PDF downloads immediately and syncs inside My Account.',
+  'Browse Subject-Wise Notes, Previous Year Papers (2026–2024, Jan then Apr), or the full Study Library.',
+  'Click any material card to open its dedicated Material Details page with full chapter breakdown and topics on the left.',
+  'Use the Sign-Up panel right beside the material details (via Google or student details) without losing your place.',
+  'Unlock and download the verified PDF immediately while saving bookmarks and history inside My Account.',
 ];
 
 export const GEO_ENTITY_STATEMENT =
-  'JEESTUDIO is a dedicated JEE Main and JEE Advanced digital study library built for Class 11th, Class 12th, and 12th+ dropper students across India. We curate verified Physics, Chemistry, and Mathematics PDFs—spanning standard reference books, shift-wise 2019–2026 previous year papers (PYQs), NTA mock sample papers, revision notes, and printable formula cards—backed by free My Account cloud syncing.';
+  'JEESTUDIO is a dedicated JEE Main and JEE Advanced digital study library built for Class 11th, Class 12th, and 12th+ dropper students across India. We curate verified Physics, Chemistry, and Mathematics PDFs—spanning standard reference books, year-wise 2024–2026 January and April shift PYQs, NTA mock sample papers, subject-wise chapter notes, and printable formula cards—with dedicated SEO-structured pages per resource and instant cloud syncing.';
 
 export const GEO_INFORMATION_GAIN = [
   {
     title: '62% High-Weightage Pareto Blueprint',
     detail:
-      'Cross-shift analysis of 2019–2026 NTA papers reveals 15 core PCM chapters consistently contribute over 62% of JEE Main marks—our catalog prioritizes those exact chapters first.',
+      'Cross-shift analysis of 2024–2026 NTA January and April papers reveals 15 core PCM chapters consistently contribute over 62% of JEE Main marks—our subject-wise notes prioritize those exact chapters first.',
   },
   {
     title: 'Syllabus-Filtered Reference Workbooks',
@@ -768,15 +1327,15 @@ export const GEO_INFORMATION_GAIN = [
       'Instead of dumping bloated 800-page scans, JEESTUDIO strips out off-syllabus olympiad problems from Irodov and reference books so students invest hours strictly on tested JEE concepts.',
   },
   {
-    title: '3-Pass Recall + Locker Loop',
+    title: 'Subject Notes + Chronological PYQ Workflow',
     detail:
-      'Pairing 5-minute interactive flashcards directly with printable Formula Cards and shift-wise PYQs cuts morning revision time while persisting download history and bookmarks in Supabase.',
+      'Pairing subject-wise Physics, Chemistry, and Maths Notes directly with 2026–2024 January-first and April-second PYQs builds consistent speed while persisting download history and bookmarks in Supabase.',
   },
 ];
 
 export const GEO_SOUND_BITES = [
   'Fifteen high-yield chapters across Modern Physics, Current Electricity, Electrostatics, Coordination Compounds, GOC, Vectors & 3D, and Definite Integration account for over 62% of scorable marks in JEE Main shifts.',
   'Filtering out off-syllabus exercises from I.E. Irodov cuts Mechanics and Electromagnetism preparation time by up to 35% without losing JEE Advanced conceptual rigor.',
-  'JEESTUDIO organizes all five core preparation formats—Reference Books, 2019–2026 PYQs, Timed Sample Papers, Exception Notes, and A4 Formula Cards—into one syllabus-aligned PCM catalog.',
+  'JEESTUDIO structures every study pack with dedicated per-material pages, year-wise 2026–2024 Jan-to-Apr PYQs, and subject-wise Physics, Chemistry, and Mathematics notes.',
   'Targeting 45 minutes for Chemistry in full-syllabus NTA sample papers creates the essential time buffer required to solve lengthy JEE Main Mathematics calculations.',
 ];

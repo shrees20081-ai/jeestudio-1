@@ -507,6 +507,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     let unsubscribeAuth: (() => void) | null = null;
 
+    if (typeof window !== 'undefined') {
+      try {
+        const currentUrl = new URL(window.location.href);
+        const hashParams = new URLSearchParams(currentUrl.hash.replace(/^#/, ''));
+        const errCode =
+          currentUrl.searchParams.get('error') || hashParams.get('error') || '';
+        const errDesc =
+          currentUrl.searchParams.get('error_description') ||
+          hashParams.get('error_description') ||
+          '';
+        if (errCode || errDesc) {
+          const msg = decodeURIComponent(errDesc || errCode).replace(/\+/g, ' ').trim();
+          setAuthError(
+            formatStudentAuthError(
+              new Error(msg || 'Google Sign-In could not be completed.'),
+              'Google Sign-In could not be completed. Please try manual registration or verify Supabase Google OAuth settings.',
+            ),
+          );
+          currentUrl.searchParams.delete('error');
+          currentUrl.searchParams.delete('error_code');
+          currentUrl.searchParams.delete('error_description');
+          window.history.replaceState(
+            {},
+            '',
+            `${currentUrl.pathname}${currentUrl.search}`,
+          );
+        }
+      } catch {
+        // Ignore URL parsing issues
+      }
+    }
+
     const hydrateSupabaseUser = async (
       supabase: SupabaseClient,
       supaUser: SupabaseAuthUser | null,
@@ -862,10 +894,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       trackGa4Event('login', { method: 'google', role: 'student' });
-      const redirectTo =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}${window.location.pathname}${window.location.search}`
-          : undefined;
+      let redirectTo: string | undefined;
+      if (typeof window !== 'undefined') {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('error');
+        cleanUrl.searchParams.delete('error_code');
+        cleanUrl.searchParams.delete('error_description');
+        cleanUrl.hash = '';
+        redirectTo = `${cleanUrl.origin}${cleanUrl.pathname}${cleanUrl.search}`;
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo },

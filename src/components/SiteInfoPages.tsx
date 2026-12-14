@@ -103,12 +103,12 @@ const ABOUT_PILLARS = [
   {
     number: '01',
     title: 'Curated Physics, Chemistry & Mathematics Archive',
-    body: 'Every resource is organized by exam track (JEE Main & JEE Advanced), subject, and format—covering standard textbooks, chapter notes, solved 2019–2026 PYQs, sample papers, and high-yield formula sheets.',
+    body: 'Every resource is organized by exam track (JEE Main & JEE Advanced), subject, and format—covering standard textbooks, subject-wise chapter notes, solved 2024–2026 January & April PYQs, sample papers, and high-yield formula sheets.',
   },
   {
     number: '02',
-    title: 'Interactive Topic Guides & Formula Flashcards',
-    body: 'Key chapters such as Electrostatics combine concise concept breakdowns, worked PYQ walkthroughs, and rapid-revision formula cards so students spend time solving rather than hunting across broken links.',
+    title: 'Subject-Wise Revision Notes & Interactive Guides',
+    body: 'Key chapters such as Electrostatics combine concise concept breakdowns, worked PYQ walkthroughs, and dedicated subject-wise notes cards so students spend time solving rather than hunting across broken links.',
   },
   {
     number: '03',
@@ -170,10 +170,10 @@ export function AboutPage({
           </div>
           <div>
             <p className="font-display text-2xl font-bold text-[#1C1917] dark:text-[#F5F0EB] tabular-nums">
-              2019–2026
+              2024–2026
             </p>
             <p className="mt-1 text-xs text-[#57534E] dark:text-[#B8ACA3]">
-              Solved JEE Main &amp; Advanced PYQ archives
+              Solved Jan &amp; Apr JEE Main + Advanced PYQ archives
             </p>
           </div>
           <div>

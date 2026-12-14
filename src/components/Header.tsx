@@ -96,23 +96,23 @@ export function Header({
             Electrostatics
           </a>
           <a
-            href="/#formula-spotlight"
+            href="/#notes-section"
             onClick={(e) => {
               e.preventDefault();
-              trackGa4Event('navigation_click', { link_label: 'Flashcards', target_anchor: '#formula-spotlight' });
-              onNavigateHome('formula-spotlight');
+              trackGa4Event('navigation_click', { link_label: 'Notes', target_anchor: '#notes-section' });
+              onNavigateHome('notes-section');
             }}
             className="hover:text-[#EA580C] dark:hover:text-[#FB923C] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EA580C]"
           >
-            Flashcards
+            Notes
           </a>
           <a
-            href="/#library"
+            href="/#pyq-archive"
             onClick={(e) => {
               e.preventDefault();
               trackGa4Event('navigation_click', {
                 link_label: 'Previous Year Papers',
-                target_anchor: '#library',
+                target_anchor: '#pyq-archive',
               });
               onNavigatePyqs();
             }}
