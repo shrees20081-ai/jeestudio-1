@@ -1,4 +1,4 @@
-import { StudyMaterial } from '../types';
+import type { StudyMaterial } from '../types.ts';
 
 export interface MaterialFaqItem {
   question: string;

@@ -1,4 +1,4 @@
-import { CmsPost, FaqItem, StudyMaterial } from '../types';
+import type { CmsPost, FaqItem, StudyMaterial } from '../types.ts';
 
 export const HERO_STUDY_IMAGE = '/src/assets/images/hero_orange_study_hub_1797075223398.jpg';
 export const FORMULA_CARDS_IMAGE = '/src/assets/images/formula_cards_showcase_1797074527905.jpg';
